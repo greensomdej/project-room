@@ -248,3 +248,17 @@ table.tbl { width: 100%; border-collapse: collapse; font-size: .9rem; } .tbl th 
 .gr input.gc:hover:not(:disabled) { border-color: var(--line); } .gr input.gc:focus { outline: none; border-color: var(--brand2); background: var(--surface); box-shadow: 0 0 0 3px color-mix(in srgb, var(--brand2) 25%, transparent); }
 .gr input.gc.chg { background: #dbeafe; border-color: #93c5fd; } .gr input.gc.pend { background: #fef3c7; } .gr input.gc:disabled { opacity: .35; cursor: not-allowed; } .gc-td { padding: .1rem !important; }
 [data-theme='dark'] .gr input.gc.chg { background: #1e3a8a; } [data-theme='dark'] .gr input.gc.pend { background: #78350f; }
+/* ===== โหมดดูที่มาของตัวเลข ===== */
+.src-toggle { margin-left: .4rem; white-space: nowrap; } .src-toggle.primary { box-shadow: 0 0 0 3px color-mix(in srgb, var(--brand) 25%, transparent); }
+.src-bar { background: #fef3c7; color: #78350f; border-bottom: 1px solid #fcd34d; padding: .5rem 1rem; font-size: .85rem; text-align: center; } .src-bar a { color: #92400e; text-decoration: underline; }
+.src-bar[hidden] { display: none; }
+body.src-on [data-src] { cursor: help; outline: 2px dashed #f59e0b; outline-offset: 3px; border-radius: 8px; position: relative; }
+body.src-on svg[data-src], body.src-on .chart g.col[data-src], body.src-on circle[data-src] { outline: none; }
+body.src-on .chart g.col[data-src]:hover rect:first-child, body.src-on svg[data-src]:hover { fill: rgba(245, 158, 11, .16); filter: drop-shadow(0 0 4px #f59e0b); }
+body.src-on circle[data-src] { stroke-opacity: .85; } body.src-on circle[data-src]:hover { stroke-opacity: 1; filter: drop-shadow(0 0 4px #f59e0b); }
+body.src-on .kpi[data-src]::before, body.src-on .fig[data-src]::before { content: 'ⓘ'; position: absolute; top: 6px; right: 8px; z-index: 3; font-size: .85rem; color: #b45309; background: #fef3c7; border-radius: 50%; width: 1.3rem; height: 1.3rem; display: grid; place-items: center; font-family: var(--font); }
+body.src-on .fig[data-src] { padding-right: 1.6rem; }
+.src-i { display: inline-grid; place-items: center; width: 1.2rem; height: 1.2rem; border-radius: 50%; background: #fde68a; }
+.src-val { font-family: var(--font-h); font-size: 2rem; font-weight: 700; color: var(--brand); margin: -.2rem 0 .6rem; }
+.src-steps { padding-left: 1.2rem; margin: 0; display: grid; gap: .35rem; }
+@media (max-width: 760px) { .src-toggle { padding-inline: .5rem; font-size: .75rem; } }

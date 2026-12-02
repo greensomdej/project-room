@@ -1,4 +1,4 @@
-<!DOCTYPE html>
+﻿<!DOCTYPE html>
 <html lang="th" data-theme="light">
 <head>
   <meta charset="utf-8">
@@ -10,7 +10,7 @@
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
   <link href="https://fonts.googleapis.com/css2?family=Noto+Sans+Thai:wght@400;500;600&family=Prompt:wght@500;600;700&display=swap" rel="stylesheet">
-  <link rel="stylesheet" href="assets/css/styles.css">
+  <link rel="stylesheet" href="assets/css/styles.css?v=20261204">
 </head>
 <body>
   <a class="sr" href="#view">ข้ามไปยังเนื้อหา</a>
@@ -22,10 +22,12 @@
         <span><span id="brand-name">ระบบติดตามโครงการสิ่งแวดล้อม</span><small id="brand-sub">โรงพยาบาลสมเด็จพระบรมราชเทวี ณ ศรีราชา</small></span>
       </a>
       <nav class="nav" id="nav" aria-label="เมนูหลัก"></nav>
+      <button class="btn sm src-toggle" id="srcmode" aria-pressed="false" title="เปิดดูว่าตัวเลขและกราฟแต่ละจุดคิดมาจากอะไร">🔍 ที่มาตัวเลข</button>
       <button class="icon-btn" id="theme" aria-label="สลับโหมดมืด/สว่าง" title="สลับโหมดมืด/สว่าง">🌓</button>
       <button class="icon-btn burger" id="burger" aria-label="เมนู">☰</button>
     </div>
   </header>
+  <div class="src-bar no-print" id="src-bar" hidden>🔍 <b>โหมดดูที่มาของตัวเลข</b> — คลิกที่ตัวเลข กราฟ หรือวงแหวนที่มีกรอบเส้นประ <span class="src-i">ⓘ</span> เพื่อดูว่าคิดมาจากข้อมูลและสูตรอะไร · <a href="#" id="src-off">ปิดโหมดนี้</a></div>
   <main id="view" tabindex="-1"><noscript><div class="container section">กรุณาเปิดใช้งาน JavaScript เพื่อใช้งานระบบนี้</div></noscript></main>
   <footer class="footer">
     <div class="container cols">
@@ -37,12 +39,20 @@
   <div class="toasts" id="toasts" aria-live="polite"></div>
   <div class="tooltip" id="tip" role="tooltip"></div>
 
-  <script src="assets/js/config.js"></script>
-  <script src="apps-script/Core.js"></script>
-  <script src="assets/js/utils.js"></script>
-  <script src="assets/js/api.js"></script>
-  <script src="assets/js/demo.js"></script>
-  <script src="assets/js/admin.js"></script>
-  <script src="assets/js/app.js"></script>
+  <script src="assets/js/config.js?v=20261204"></script>
+  <script src="apps-script/Core.js?v=20261204"></script>
+  <script>
+    if (!window.Core || !Core.targetSum || !Core.maskName) {
+      document.addEventListener('DOMContentLoaded', function () {
+        document.getElementById('view').innerHTML = '<div class="container section"><div class="alert bad"><b>ไฟล์ระบบไม่ครบหรือเป็นรุ่นเก่า</b><br>ไฟล์ <code>apps-script/Core.js</code> บนเว็บยังเป็นรุ่นเก่า — ให้ push ไฟล์ทั้งโฟลเดอร์ (รวม <code>apps-script/</code>) ขึ้น GitHub แล้วกด Ctrl+F5 เพื่อรีเฟรช</div></div>';
+      });
+      window.__coreStale = true;
+    }
+  </script>  <script src="assets/js/utils.js?v=20261204"></script>
+  <script src="assets/js/trace.js?v=20261204"></script>
+  <script src="assets/js/api.js?v=20261204"></script>
+  <script src="assets/js/demo.js?v=20261204"></script>
+  <script src="assets/js/admin.js?v=20261204"></script>
+  <script src="assets/js/app.js?v=20261204"></script>
 </body>
 </html>

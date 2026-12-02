@@ -66,7 +66,7 @@
       for (var g = 0; g <= 4; g++) { var gv = mx * g / 4, gy = y(gv); s += '<line class="grid-l" x1="' + pl + '" x2="' + (W - pr) + '" y1="' + gy + '" y2="' + gy + '"/><text x="' + (pl - 8) + '" y="' + (gy + 4) + '" text-anchor="end">' + fmt(gv) + '</text>'; }
       o.labels.forEach(function (lb, i) {
         var cx = pl + band * i + band / 2, base = pt + ih, acc = 0;
-        s += '<g class="col" data-tip="' + U.esc(tipFor(o, i, fmt)) + '"><rect x="' + (cx - band / 2) + '" y="' + pt + '" width="' + band + '" height="' + ih + '" fill="transparent"/>';
+        s += '<g class="col" data-tip="' + U.esc(tipFor(o, i, fmt)) + '"' + (o.src ? ' data-src="' + o.src(i) + '"' : '') + '><rect x="' + (cx - band / 2) + '" y="' + pt + '" width="' + band + '" height="' + ih + '" fill="transparent"/>';
         o.series.forEach(function (se, si) {
           var v = se.values[i] || 0; if (!v) return; var h = Math.max(1.5, v / mx * ih), x = o.stacked ? cx - bw / 2 : cx - (ns * bw) / 2 + si * bw, yy = o.stacked ? base - acc - h : base - h; acc += h;
           s += '<rect class="bar-r" x="' + x + '" y="' + yy + '" width="' + bw + '" height="' + h + '" rx="' + Math.min(5, bw / 3) + '" fill="' + se.color + '"/>';
@@ -96,23 +96,23 @@
       });
       o.labels.forEach(function (lb, i) {
         var tip = [lb].concat(o.series.filter(function (se) { return se.values[i] != null; }).map(function (se) { return se.name + ': ' + U.auto(se.values[i]) + (o.unit ? ' ' + o.unit : ''); })).join('\n');
-        s += '<g class="col" data-tip="' + U.esc(tip) + '"><rect x="' + (x(i) - iw / n / 2) + '" y="' + pt + '" width="' + (iw / n) + '" height="' + ih + '" fill="transparent"/>' + o.series.map(function (se) { return se.values[i] != null && !se.dotted ? '<circle cx="' + x(i) + '" cy="' + y(se.values[i]) + '" r="3.5" fill="' + se.color + '"/>' : ''; }).join('') + '</g>';
+        s += '<g class="col" data-tip="' + U.esc(tip) + '"' + (o.src ? ' data-src="' + o.src(i) + '"' : '') + '><rect x="' + (x(i) - iw / n / 2) + '" y="' + pt + '" width="' + (iw / n) + '" height="' + ih + '" fill="transparent"/>' + o.series.map(function (se) { return se.values[i] != null && !se.dotted ? '<circle cx="' + x(i) + '" cy="' + y(se.values[i]) + '" r="3.5" fill="' + se.color + '"/>' : ''; }).join('') + '</g>';
       });
       return s + '</svg>';
     },
     donut: function (items, center) {
       var tot = items.reduce(function (a, i) { return a + i.value; }, 0), R = 62, C = 2 * Math.PI * R, off = 0, s = '<svg viewBox="0 0 170 170" role="img" aria-label="สัดส่วน"><circle cx="85" cy="85" r="' + R + '" fill="none" stroke="var(--bg2)" stroke-width="22"/>';
-      if (tot > 0) items.forEach(function (it) { if (!it.value) return; var len = it.value / tot * C; s += '<circle class="col" data-tip="' + U.esc(it.label + ': ' + U.n(it.value / tot * 100, 1) + '%') + '" cx="85" cy="85" r="' + R + '" fill="none" stroke="' + it.color + '" stroke-width="22" stroke-dasharray="' + len + ' ' + (C - len) + '" stroke-dashoffset="' + (-off) + '" transform="rotate(-90 85 85)"/>'; off += len; });
+      if (tot > 0) items.forEach(function (it) { if (!it.value) return; var len = it.value / tot * C; s += '<circle class="col" data-tip="' + U.esc(it.label + ': ' + U.n(it.value / tot * 100, 1) + '%') + '"' + (it.src ? ' data-src="' + it.src + '"' : '') + ' cx="85" cy="85" r="' + R + '" fill="none" stroke="' + it.color + '" stroke-width="22" stroke-dasharray="' + len + ' ' + (C - len) + '" stroke-dashoffset="' + (-off) + '" transform="rotate(-90 85 85)"/>'; off += len; });
       if (center) s += '<text x="85" y="82" text-anchor="middle" style="font:700 22px Prompt,sans-serif;fill:var(--ink)">' + U.esc(center.big) + '</text><text x="85" y="102" text-anchor="middle" style="font-size:11px">' + U.esc(center.small || '') + '</text>';
       return s + '</svg>';
     },
-    ring: function (pct, color, size) {
+    ring: function (pct, color, size, src) {
       size = size || 64; var r = size / 2 - 7, c = 2 * Math.PI * r, p = Math.max(0, Math.min(1, pct)), h = size / 2;
-      return '<svg width="' + size + '" height="' + size + '" viewBox="0 0 ' + size + ' ' + size + '" aria-hidden="true"><circle cx="' + h + '" cy="' + h + '" r="' + r + '" fill="none" stroke="var(--bg2)" stroke-width="7"/><circle cx="' + h + '" cy="' + h + '" r="' + r + '" fill="none" stroke="' + color + '" stroke-width="7" stroke-linecap="round" stroke-dasharray="' + (c * p) + ' ' + c + '" transform="rotate(-90 ' + h + ' ' + h + ')"/><text x="' + h + '" y="' + (h + 4) + '" text-anchor="middle" style="font:700 ' + (size / 5) + 'px Prompt,sans-serif;fill:var(--ink)">' + Math.round(pct * 100) + '%</text></svg>';
+      return '<svg width="' + size + '" height="' + size + '" viewBox="0 0 ' + size + ' ' + size + '" aria-hidden="true"' + (src ? ' data-src="' + src + '"' : '') + '><circle cx="' + h + '" cy="' + h + '" r="' + r + '" fill="none" stroke="var(--bg2)" stroke-width="7"/><circle cx="' + h + '" cy="' + h + '" r="' + r + '" fill="none" stroke="' + color + '" stroke-width="7" stroke-linecap="round" stroke-dasharray="' + (c * p) + ' ' + c + '" transform="rotate(-90 ' + h + ' ' + h + ')"/><text x="' + h + '" y="' + (h + 4) + '" text-anchor="middle" style="font:700 ' + (size / 5) + 'px Prompt,sans-serif;fill:var(--ink)">' + Math.round(pct * 100) + '%</text></svg>';
     },
     hbars: function (items, color, unit) {
       var mx = Math.max.apply(null, items.map(function (i) { return i.value; }).concat([1]));
-      return '<div class="hb">' + items.map(function (i) { return '<div class="r"><span title="' + U.esc(i.label) + '">' + U.esc(i.label) + '</span><div class="bar" style="--c:' + (i.color || color) + '"><i style="width:' + (i.value / mx * 100) + '%"></i></div><b class="num">' + U.auto(i.value) + (unit ? ' <small class="muted">' + U.esc(unit) + '</small>' : '') + '</b></div>'; }).join('') + '</div>';
+      return '<div class="hb">' + items.map(function (i) { return '<div class="r"' + (i.src ? ' data-src="' + i.src + '"' : '') + '><span title="' + U.esc(i.label) + '">' + U.esc(i.label) + '</span><div class="bar" style="--c:' + (i.color || color) + '"><i style="width:' + (i.value / mx * 100) + '%"></i></div><b class="num">' + U.auto(i.value) + (unit ? ' <small class="muted">' + U.esc(unit) + '</small>' : '') + '</b></div>'; }).join('') + '</div>';
     }
   };
   function tipFor(o, i, fmt) {
