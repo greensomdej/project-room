@@ -7,7 +7,7 @@
 
 var TZ_ = 'Asia/Bangkok';
 var READ_ACTIONS_ = { bootstrap: 1, memberStatus: 1, me: 1, adminOverview: 1, listRecords: 1, listMembers: 1, listSettings: 1, listDepartments: 1,
-  listInitiatives: 1, listAdmins: 1, listAudit: 1, listInquiries: 1, listRequests: 1, requestStatus: 1, logout: 1 };
+  listInitiatives: 1, listAdmins: 1, listAudit: 1, listInquiries: 1, listRequests: 1, requestStatus: 1, listSales: 1, listShare: 1, listBatches: 1, listGrid: 1, logout: 1 };
 
 /* ------------------------------------------------------------------ */
 /* Web App                                                              */
@@ -143,6 +143,19 @@ SheetsDb_.prototype.update = function (t, keyCol, keyVal, patch) {
   return true;
 };
 
+/** อัปเดตหลายแถวพร้อมกัน: อ่านตารางครั้งเดียว แก้ในหน่วยความจำ เขียนกลับครั้งเดียว (patches = { รหัสแถว: {คอลัมน์: ค่า} }) */
+SheetsDb_.prototype.updateMany = function (t, keyCol, patches) {
+  var def = Core.SCHEMA[t], sh = this.sheet(t), last = sh.getLastRow(); if (last < 2) return 0;
+  var rng = sh.getRange(2, 1, last - 1, def.cols.length), vals = rng.getValues(), kc = def.cols.indexOf(keyCol), n = 0;
+  for (var i = 0; i < vals.length; i++) {
+    var p = patches[String(vals[i][kc])]; if (!p) continue;
+    for (var j = 0; j < def.cols.length; j++) if (Object.prototype.hasOwnProperty.call(p, def.cols[j])) vals[i][j] = out_(def, def.cols[j], p[def.cols[j]]);
+    n++;
+  }
+  if (n) rng.setValues(vals);
+  if (this.cache[t]) this.cache[t].forEach(function (o) { var p = patches[String(o[keyCol])]; if (p) Object.keys(p).forEach(function (k) { o[k] = p[k]; }); });
+  return n;
+};
 SheetsDb_.prototype.remove = function (t, keyCol, keyVal) {
   var def = Core.SCHEMA[t], sh = this.sheet(t), last = sh.getLastRow(); if (last < 2) return false;
   var kc = def.cols.indexOf(keyCol) + 1, keys = sh.getRange(2, kc, last - 1, 1).getValues();
@@ -221,6 +234,62 @@ function setupSystem() {
   console.log('ตั้งค่าเสร็จ: ' + ss.getUrl());
   console.log(msg);
   return ss.getUrl();
+}
+
+/**
+ * อัปเกรดฐานข้อมูลที่ติดตั้งไว้แล้วให้เข้ากับโค้ดเวอร์ชันใหม่ — รันหลังวางโค้ดใหม่ (ปลอดภัย รันซ้ำได้ ไม่แตะข้อมูลเดิม)
+ *  • สร้างชีตใหม่ที่ยังไม่มี  • เพิ่มคอลัมน์ใหม่ต่อท้ายชีตเดิม  • เติมค่าตั้งต้นใหม่ใน Settings
+ *  • เปิด "ขอรับผลิตภัณฑ์" ให้ em / compost / share ถ้ายังไม่เคยตั้งค่า
+ */
+function upgradeSystem() {
+  var ss = getSpreadsheet_(), added = [], projectCols = false;
+  Object.keys(Core.SCHEMA).forEach(function (t) {
+    var def = Core.SCHEMA[t], sh = ss.getSheetByName(t);
+    if (!sh) { createSheet_(ss, t); added.push('ชีตใหม่ ' + t); return; }
+    var head = sh.getLastColumn() > 0 ? sh.getRange(1, 1, 1, sh.getLastColumn()).getValues()[0].map(String) : [];
+    def.cols.forEach(function (c, i) {
+      if (head.indexOf(c) >= 0) return;
+      if (i !== head.length) throw new Error('ชีต ' + t + ' มีลำดับคอลัมน์ไม่ตรงกับโครงสร้าง (คอลัมน์ ' + c + ') — ไม่สามารถอัปเกรดอัตโนมัติได้');
+      var col = head.length + 1; if (col > sh.getMaxColumns()) sh.insertColumnsAfter(sh.getMaxColumns(), col - sh.getMaxColumns());
+      sh.getRange(1, col).setValue(c).setFontWeight('bold').setBackground('#0f766e').setFontColor('#ffffff');
+      if (!isNum_(def, c)) sh.getRange(1, col, sh.getMaxRows(), 1).setNumberFormat('@');
+      head.push(c); added.push(t + '.' + c); if (t === 'Projects' && c === 'Requestable') projectCols = true;
+    });
+  });
+  var db = new SheetsDb_(ss), have = {};
+  db.all('Settings').forEach(function (s) { have[s.Key] = 1; });
+  var newSettings = Core.DEFAULT_SETTINGS.filter(function (d) { return !have[d.Key]; });
+  db.appendMany('Settings', newSettings.map(function (d) { return { Key: d.Key, Value: d.Value, Label: d.Label, Unit: d.Unit || '', Group: d.Group, Note: d.Note || '' }; }));
+  if (projectCols) {
+    var def = { em: ['ลิตร'], compost: ['กก.,ถุง'], share: [''] };
+    db.all('Projects').forEach(function (p) { if (def[p.ProjectKey]) db.update('Projects', 'ProjectKey', p.ProjectKey, { Requestable: 1, RequestUnits: def[p.ProjectKey][0] }); });
+  }
+  CacheService.getScriptCache().remove('c:boot:n');
+  console.log('อัปเกรดเสร็จ — เพิ่ม: ' + (added.join(', ') || 'ไม่มี') + ' · ค่าตั้งต้นใหม่ ' + newSettings.length + ' รายการ');
+  return { added: added, settings: newSettings.length };
+}
+
+/**
+ * กู้รหัสผ่านผู้ดูแล (ลืมรหัส) — ทำได้เฉพาะเจ้าของสคริปต์ที่เข้า Apps Script editor ได้
+ *  1) Project Settings → Script Properties → เพิ่ม  NEW_ADMIN_PASSWORD = รหัสใหม่ (≥ 8 ตัว มีตัวอักษร+ตัวเลข)
+ *     (ถ้าจะกู้บัญชีอื่น เพิ่ม ADMIN_USERNAME = ชื่อผู้ใช้ ไม่ใส่ = admin)
+ *  2) เลือกฟังก์ชัน resetAdminPassword → Run
+ *  ระบบจะตั้งรหัสใหม่ เปิดใช้บัญชี คืนสิทธิ์เจ้าของระบบ ล้าง session เก่า และลบ Property นั้นทิ้งให้อัตโนมัติ
+ */
+function resetAdminPassword() {
+  var props = PropertiesService.getScriptProperties();
+  var pw = props.getProperty('NEW_ADMIN_PASSWORD');
+  if (!pw) throw new Error('ยังไม่ได้ตั้ง Script Property: NEW_ADMIN_PASSWORD');
+  Core.checkPassword(pw);
+  var user = (props.getProperty('ADMIN_USERNAME') || 'admin').toLowerCase();
+  var db = new SheetsDb_(getSpreadsheet_()), salt = Utilities.getUuid(), now = Core.stamp(env_());
+  var exists = db.all('Admins').filter(function (a) { return String(a.Username).toLowerCase() === user; })[0];
+  if (exists) db.update('Admins', 'Username', exists.Username, { PwHash: Core.hashSecret(pw, salt), Salt: salt, IsActive: 1, Role: 'owner' });
+  else db.append('Admins', { Username: user, DisplayName: 'ผู้ดูแลระบบ', PwHash: Core.hashSecret(pw, salt), Salt: salt, Role: 'owner', IsActive: 1, CreatedAt: now, LastLoginAt: '' });
+  db.append('Audit', { Time: now, Actor: 'เจ้าของสคริปต์', Action: 'reset-admin-password', Target: user, Detail: 'รีเซ็ตผ่าน Apps Script editor' });
+  props.deleteProperty('NEW_ADMIN_PASSWORD'); props.deleteProperty('ADMIN_USERNAME');
+  CacheService.getScriptCache().remove('login-lock');
+  console.log('ตั้งรหัสผ่านใหม่ให้ผู้ใช้ "' + user + '" เรียบร้อย — เข้าสู่ระบบได้ทันที (ถ้าติดล็อกจากใส่ผิดหลายครั้ง รอ 10 นาที)');
 }
 
 /** ตรวจว่าอัลกอริทึม hash ตรงกับค่ามาตรฐาน (รันเพื่อทดสอบ) */
