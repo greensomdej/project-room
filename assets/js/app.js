@@ -2,7 +2,7 @@
 (function (w) {
   'use strict';
   var $ = U.$, $$ = U.$$, esc = U.esc, nf = U.n, auto = U.auto;
-  var S = { boot: null, period: { type: 'calendar', year: null }, gran: 'month', repProject: '', iniFilter: 'all' };
+  var S = { boot: null, period: { type: (function () { try { return localStorage.getItem('env.ptype') === 'fiscal' ? 'fiscal' : 'calendar'; } catch (e) { return 'calendar'; } })(), year: null }, gran: 'month', repProject: '', iniFilter: 'all' };
   var ST = { ongoing: ['กำลังดำเนินการ', 'info'], delayed: ['ล่าช้า', 'bad'], done: ['เสร็จสมบูรณ์', 'ok'], planned: ['วางแผน', ''] };
   var GROUPS = [['staff', '🧑‍⚕️', 'เจ้าหน้าที่', 'ใช้รหัสพนักงาน'], ['dept', '🏥', 'หน่วยงาน', 'รายงานของหน่วย'], ['public', '🙋', 'ประชาชน', 'สมัครสมาชิกก่อน'], ['company', '🏢', 'บริษัท/องค์กร', 'สมัครสมาชิกก่อน']];
 
@@ -28,8 +28,7 @@
     return S.period.type === 'fiscal' ? 'ปีงบประมาณ ' + U.be(y) + ' (' + U.MSHORT[fm - 1] + ' ' + U.be(y - 1) + ' – ' + U.MSHORT[(fm + 10) % 12] + ' ' + U.be(y) + ')' : 'ปี พ.ศ. ' + U.be(y);
   }
   function targetOf(key, months) {
-    var set = {}; months.forEach(function (x) { set[x.y * 100 + x.m] = 1; });
-    return S.boot.targets.filter(function (t) { return t.ProjectKey === key && set[Number(t.Year) * 100 + Number(t.Month)]; }).reduce(function (a, t) { return a + Number(t.Value || 0); }, 0);
+    return Core.targetSum(S.boot.targets, key, months);   // เป้ารายเดือน หรือ เป้ารายปี ÷ 12
   }
   function unitOf(p) { return Core.primaryUnit(p); }
   function formula(p) {
@@ -105,7 +104,7 @@
       '<div class="grid g-split"><div class="card reveal">' + chart + '<div class="legend" style="margin-top:.5rem">' + leg + '</div></div><div class="card reveal"><h3>สัดส่วนตามโครงการ</h3><div class="donut-wrap">' + donut + '</div><p class="small muted" style="margin-top:.8rem">ค่าตั้งต้นของ kgCO₂e อ้างอิงจากระบบเดิม ดูที่มาและสูตรได้ในหน้า <a href="#/report">รายงาน</a></p></div></div></div></section>' +
       '<section class="section" style="padding-top:0"><div class="container"><div class="section-head"><div><span class="eyebrow">โครงการ</span><h2>' + P().length + ' โครงการย่อย</h2><p>เลือกโครงการเพื่อดูผลลัพธ์และวิธีเข้าร่วม</p></div></div><div class="grid g-auto" style="grid-template-columns:repeat(auto-fill,minmax(280px,1fr))">' + cards + '</div></div></section>' +
       '<section class="section" style="background:var(--bg2)"><div class="container"><div class="section-head"><div><span class="eyebrow">ร่วมกับเรา</span><h2>ใครร่วมโครงการได้บ้าง</h2><p>ทุกกลุ่มมีช่องทางบันทึกข้อมูลที่เหมาะสม — ข้อมูลทุกรายการผ่านการตรวจสอบก่อนแสดงผล</p></div></div><div class="grid g4">' + aud + '</div></div></section>' +
-      (P().some(function (p) { return isOn(p.Requestable); }) ? '<section class="section" style="padding-bottom:0"><div class="container"><div class="card reveal" style="display:flex;gap:1.2rem;align-items:center;flex-wrap:wrap;background:linear-gradient(135deg,color-mix(in srgb,var(--brand2) 14%,var(--surface)),var(--surface))"><div style="font-size:2.6rem">🧴</div><div style="flex:1;min-width:240px"><h3 style="margin:0">ขอรับน้ำยา EM / ปุ๋ยหมัก</h3><p class="muted" style="margin:.2rem 0 0">ผลิตภัณฑ์จากเศษอาหารและใบไม้ในโรงพยาบาล ลงทะเบียนขอรับตามนัด ตรวจสถานะคำขอได้ทุกเมื่อ</p></div><a class="btn primary" href="#/request">ขอรับผลิตภัณฑ์</a></div></div></section>' : '') +
+      (P().some(function (p) { return isOn(p.Requestable); }) ? '<section class="section" style="padding-bottom:0"><div class="container"><div class="card reveal" style="display:flex;gap:1.2rem;align-items:center;flex-wrap:wrap;background:linear-gradient(135deg,color-mix(in srgb,var(--brand2) 14%,var(--surface)),var(--surface))"><div style="font-size:2.6rem">🧴</div><div style="flex:1;min-width:240px"><h3 style="margin:0">ขอรับน้ำยา EM / ปุ๋ยหมัก · เบิกของแบ่งปัน</h3><p class="muted" style="margin:.2rem 0 0">ผลิตภัณฑ์จากเศษอาหารและใบไม้ และวัสดุสำนักงานในคลังแบ่งปัน ลงทะเบียนขอตามนัด ตรวจสถานะคำขอได้ทุกเมื่อ</p></div><a class="btn primary" href="#/request">ขอรับผลิตภัณฑ์</a></div></div></section>' : '') +
       '<section class="section"><div class="container grid g2"><div class="card reveal"><div class="section-head" style="margin-bottom:.5rem"><h3 style="margin:0">ความเคลื่อนไหวล่าสุด</h3></div><ul class="feed">' + feed + '</ul></div><div class="card reveal"><div class="section-head" style="margin-bottom:.5rem"><h3 style="margin:0">ความคืบหน้าโครงการหลัก</h3><a class="small" href="#/initiatives">ดูทั้งหมด →</a></div><div class="donut-wrap">' + iniDonut + '<div class="legend" style="flex-direction:column;gap:.5rem"><span><i style="background:#2563eb"></i>กำลังดำเนินการ ' + cnt.ongoing + '</span><span><i style="background:#dc2626"></i>ล่าช้า ' + cnt.delayed + '</span><span><i style="background:#059669"></i>เสร็จสมบูรณ์ ' + cnt.done + '</span><span><i style="background:#94a3b8"></i>วางแผน ' + cnt.planned + '</span></div></div></div></div></section>';
   }
 
@@ -117,7 +116,7 @@
     var chart = Charts.bars({ labels: months.map(function (x) { return U.MSHORT[x.m - 1]; }), unit: unitOf(p), targetUnit: unitOf(p), label: 'ผลรายเดือน',
       series: [{ name: p.Label, color: p.Color, values: months.map(function (x) { var b = s.byMonth[x.y + '-' + x.m]; return b && b.byProject[key] ? b.byProject[key].q : 0; }) }], target: tgt });
     var all = Core.summarize(S.boot.agg, P(), set, { project: key }), ys = Object.keys(all.byYear).map(Number).sort();
-    var yc = ys.length > 1 ? Charts.bars({ labels: ys.map(function (y) { return String(U.be(y)); }), unit: unitOf(p), label: 'ผลรายปี', height: 220, series: [{ name: p.Label, color: p.Color, values: ys.map(function (y) { return all.byYear[y].byProject[key].q; }) }] }) : '';
+    var yc = ys.length > 1 ? Charts.bars({ labels: ys.map(function (y) { return String(U.be(y)); }), unit: unitOf(p), label: 'ผลรายปี', height: 220, targetUnit: unitOf(p), target: ys.map(function (y) { var v = Core.targetOfYear(S.boot.targets, key, y); return v > 0 ? v : null; }), series: [{ name: p.Label, color: p.Color, values: ys.map(function (y) { return all.byYear[y].byProject[key].q; }) }] }) : '';
     var lead = S.boot.leaders.filter(function (l) { return l.ProjectKey === key && l.Year === S.period.year; }).sort(function (a, b) { return b.Qty - a.Qty; }).slice(0, 8);
     var recent = S.boot.recent.filter(function (r) { return r.ProjectKey === key; }).slice(0, 6);
     var pct = tgtSum > 0 ? t.q / tgtSum : null, kf = keyFigure(p, t), c = U.co2(t.co2);
@@ -129,10 +128,10 @@
       kpi('📝', '#2563eb', 'จำนวนรายการที่บันทึก', '<span data-to="' + t.n + '">0</span>', 'รายการ') +
       (pct != null ? '<div class="kpi reveal" style="--c:' + p.Color + '"><div class="l">ความคืบหน้าเทียบเป้าหมาย</div><div class="v" style="display:flex;align-items:center;gap:.7rem">' + Charts.ring(Math.min(1, pct), p.Color, 64) + '<span class="small muted" style="font-weight:400">เป้า ' + nf(tgtSum) + ' ' + esc(unitOf(p)) + '</span></div></div>' : kpi('💰', '#0891b2', 'มูลค่าที่เกิดขึ้น/ประหยัดได้', '<span data-to="' + revenue + '">0</span>', 'บาท')) + '</div></div>' +
       '<section class="section"><div class="container"><div class="section-head"><div><h2>ผลการดำเนินงานรายเดือน</h2><p>แท่ง = ผลจริง · เส้นประ = เป้าหมาย (' + esc(unitOf(p)) + ')</p></div>' + periodBar() + '</div><div class="grid g-split"><div class="card reveal">' + chart + '</div><div class="card reveal"><h3>วิธีเข้าร่วม</h3><p>' + esc(p.HowTo || '—') + '</p><h3 style="margin-top:1rem">วิธีคำนวณก๊าซเรือนกระจก</h3><p class="small muted" style="margin:0">' + esc(formula(p)) + '</p>' + (revenue > 0 ? '<p class="small" style="margin-top:.8rem">💰 มูลค่ารวมในช่วงนี้ <b>' + nf(revenue) + ' บาท</b></p>' : '') + (isOn(p.Requestable) ? '<p class="small" style="margin-top:.8rem">🧴 แจกจ่ายให้ผู้ขอรับแล้วสะสม <b>' + ((S.boot.distributed || []).filter(function (d) { return d.ProjectKey === key; }).map(function (d) { return nf(d.Qty, 1) + ' ' + esc(d.Unit) + ' (' + d.Count + ' ราย)'; }).join(', ') || 'ยังไม่มี') + '</b> · <a href="#/request?p=' + key + '">ขอรับผลิตภัณฑ์</a></p>' : '') + '</div></div></div></section>' +
-      '<section class="section" style="padding-top:0"><div class="container grid g2">' +
+      goalSection(p) + '<section class="section" style="padding-top:0"><div class="container grid g2">' +
       (yc ? '<div class="card reveal"><h3>เปรียบเทียบรายปี</h3>' + yc + '</div>' : '') +
       '<div class="card reveal"><h3>หน่วยงานที่ร่วมโครงการสูงสุด · พ.ศ. ' + U.be(S.period.year) + '</h3>' + (lead.length ? Charts.hbars(lead.map(function (l) { return { label: l.Dept, value: l.Qty }; }), p.Color, unitOf(p)) : '<p class="muted">ยังไม่มีข้อมูลจากหน่วยงาน</p>') + '</div>' +
-      '<div class="card reveal"><h3>ความเคลื่อนไหวล่าสุด</h3><ul class="feed">' + (recent.map(function (r) { return '<li><div class="dot">' + esc(p.Emoji) + '</div><div style="flex:1"><b>' + esc(r.Who) + '</b><div class="small muted">' + U.dateTH(r.Date) + (r.Category ? ' · ' + esc(r.Category) : '') + '</div></div><b class="num">' + (r.Kind === 'revenue' ? '' : auto(r.Qty) + ' ' + esc(r.Unit)) + '</b></li>'; }).join('') || '<li class="muted">ยังไม่มีรายการ</li>') + '</ul></div></div></section>';
+      '<div class="card reveal"><h3>ความเคลื่อนไหวล่าสุด</h3><ul class="feed">' + (recent.map(function (r) { return '<li><div class="dot">' + esc(p.Emoji) + '</div><div style="flex:1"><b>' + esc(r.Who) + '</b><div class="small muted">' + U.dateTH(r.Date) + (r.Category ? ' · ' + esc(r.Category) : '') + '</div></div><b class="num">' + (r.Kind === 'revenue' ? '' : auto(r.Qty) + ' ' + esc(r.Unit)) + '</b></li>'; }).join('') || '<li class="muted">ยังไม่มีรายการ</li>') + '</ul></div></div></section>' + projectExtras(p);
   }
 
   /* ------------------------------- ส่งข้อมูล ------------------------------- */
@@ -166,7 +165,8 @@
       m = '<div class="field"><label class="req" for="period">เดือนที่รายงาน</label><select id="period" name="period">' + opts + '</select></div>';
     } else m = '<div class="field"><label class="req" for="date">วันที่</label><input id="date" name="date" type="date" max="' + now.iso + '" value="' + now.iso + '"></div>';
     var qty2 = p.Metric === 'paper' && monthly ? '<div class="field"><label for="qty2">จำนวนเรื่อง/เอกสาร</label><input id="qty2" name="qty2" type="number" min="0" step="1" inputmode="numeric"></div>' : p.Metric === 'food' ? '<div class="field"><label for="qty2">จำนวนถังที่หมัก</label><input id="qty2" name="qty2" type="number" min="0" step="1" inputmode="numeric"></div>' : '';
-    return '<div class="row3">' + m + '<div class="field"><label class="req" for="qty">' + (p.Metric === 'paper' ? 'จำนวนกระดาษที่ลดได้' : 'ปริมาณ') + '</label><input id="qty" name="qty" type="number" min="0" step="any" inputmode="decimal"></div><div class="field"><label for="unit">หน่วย</label><select id="unit" name="unit">' + units.map(function (u) { return '<option>' + esc(u) + '</option>'; }).join('') + '</select></div></div>' +
+    var kindSel = p.Metric === 'oil' ? '<div class="field"><label for="kind">ท่านต้องการบันทึก</label><select id="kind" name="kind"><option value="issue">🛢️ รับแกลลอนเปล่าไปใช้</option><option value="collect">✅ ส่งแกลลอนน้ำมันใช้แล้วคืน (ได้แต้ม)</option></select><div class="hint">1 แกลลอนที่ส่งคืน = 50 แต้ม → สะสมระดับ Green Somdej / ทองแดง / เงิน / ทอง</div></div>' : (p.Metric === 'share' ? '<div class="alert info small">แจ้งของที่ต้องการแบ่งปัน — เมื่อผู้ดูแลตรวจรับแล้วจะเข้าคลังและหน่วยงานอื่นขอเบิกได้</div>' : '');
+    return kindSel + '<div class="row3">' + m + '<div class="field"><label class="req" for="qty">' + (p.Metric === 'paper' ? 'จำนวนกระดาษที่ลดได้' : p.Metric === 'oil' ? 'จำนวนแกลลอน' : 'ปริมาณ') + '</label><input id="qty" name="qty" type="number" min="0" step="any" inputmode="decimal"></div><div class="field"><label for="unit">หน่วย</label><select id="unit" name="unit">' + units.map(function (u) { return '<option>' + esc(u) + '</option>'; }).join('') + '</select></div></div>' +
       '<div class="row2">' + qty2 + (cats.length ? '<div class="field"><label for="category">หมวด</label><select id="category" name="category"><option value="">— ไม่ระบุ —</option>' + cats.map(function (c) { return '<option>' + esc(c) + '</option>'; }).join('') + '</select></div>' : '') +
       (p.Metric === 'share' ? '<div class="field"><label for="item">ชื่อรายการ</label><input id="item" name="item" maxlength="160"></div><div class="field"><label for="amount">มูลค่ารวม (บาท)</label><input id="amount" name="amount" type="number" min="0" step="any" inputmode="decimal"></div>' : '') + '</div>' +
       '<div class="field"><label for="note">หมายเหตุ</label><textarea id="note" name="note" maxlength="400" rows="2"></textarea></div><div class="impact" id="impact" aria-live="polite"></div>';
@@ -178,7 +178,7 @@
     function refreshFields() { var p = proj($('#project').value); form.pid = p.ProjectKey; $('#fields').innerHTML = fieldsHtml(p); $('#howto').textContent = p.HowTo || ''; impact(); }
     function impact() {
       var p = proj(form.pid), q = Number(($('#qty') || {}).value) || 0, el = $('#impact'); if (!el || !p) return;
-      var o = Core.evalRow(p, { Kind: 'collect', Qty: q, Unit: ($('#unit') || {}).value, Category: ($('#category') || {}).value, Amount: 0 }, sett());
+      var o = Core.evalRow(p, { Kind: ($('#kind') || {}).value === 'issue' ? 'issue' : 'collect', Qty: q, Unit: ($('#unit') || {}).value, Category: ($('#category') || {}).value, Amount: 0 }, sett());
       el.innerHTML = q > 0 ? '<span style="font-size:1.6rem">🌱</span><div>รายการนี้คาดว่าลดก๊าซเรือนกระจกได้ <b>' + nf(o.co2, o.co2 < 10 ? 2 : 1) + ' kgCO₂e</b>' + (o.trees > 0 ? ' · เทียบเท่าต้นไม้ ' + nf(o.trees, 2) + ' ต้น' : '') + '<div class="small muted">ประมาณการจากค่าที่ตั้งไว้ในระบบ — ผลจริงขึ้นกับการอนุมัติ</div></div>' : '<span style="font-size:1.6rem">🌱</span><div class="muted">กรอกปริมาณเพื่อดูผลที่คาดว่าจะช่วยลดก๊าซเรือนกระจก</div></div>';
     }
     f.oninput = f.onchange = function (e) {
@@ -188,7 +188,7 @@
     $('#seg').onclick = function (e) { var b = e.target.closest('[data-g]'); if (!b) return; form.group = b.dataset.g; form.pid = ''; $$('#seg button').forEach(function (x) { x.classList.toggle('on', x === b); }); bindSubmit(); };
     f.onsubmit = function (e) {
       e.preventDefault(); var d = Object.fromEntries(new FormData(f).entries()), msg = $('#sf-msg'), btn = $('#sbtn'); msg.innerHTML = '';
-      var payload = { group: g, project: form.pid, qty: d.qty, unit: d.unit, qty2: d.qty2, category: d.category, item: d.item, amount: d.amount, note: d.note, consent: !!d.consent, hp: d.hp, staffCode: d.staffCode, name: d.name, dept: d.dept, deptId: d.deptId, pin: d.pin, memberCode: d.memberCode };
+      var payload = { group: g, project: form.pid, kind: d.kind, qty: d.qty, unit: d.unit, qty2: d.qty2, category: d.category, item: d.item, amount: d.amount, note: d.note, consent: !!d.consent, hp: d.hp, staffCode: d.staffCode, name: d.name, dept: d.dept, deptId: d.deptId, pin: d.pin, memberCode: d.memberCode };
       if (d.period) { var pp = d.period.split('-'); payload.year = Number(pp[0]); payload.month = Number(pp[1]); } else if (d.date) { payload.date = d.date; payload.year = Number(d.date.slice(0, 4)); payload.month = Number(d.date.slice(5, 7)); }
       btn.disabled = true; btn.textContent = 'กำลังส่ง…';
       API.call('submit', payload).then(function (r) {
@@ -234,7 +234,16 @@
     months.forEach(function (x) { var b = s.byMonth[x.y + '-' + x.m] || { total: Core.emptyTotals() }; rows.push({ label: U.MONTHS[x.m - 1] + ' ' + U.be(x.y), t: b.total }); });
     return rows;
   }
-  function viewReport() {
+  function reportGoals(list, s, months) {
+    var gs = list.map(function (p) { return { p: p, g: goalStats(p, months, s) }; }).filter(function (x) { return x.g; });
+    if (!gs.length) return '<div class="alert info small" style="margin-top:1.1rem">ยังไม่ได้ตั้งเป้าหมายในช่วงนี้ — ตั้งได้ที่หน้า Admin → โครงการย่อย &amp; เป้าหมาย</div>';
+    var n = { achieved: 0, ontrack: 0, near: 0, behind: 0, notstarted: 0 }; gs.forEach(function (x) { n[x.g.status]++; });
+    return '<div class="card" style="margin-top:1.1rem"><div class="toolbar"><h3 style="margin:0">ความคืบหน้าเป้าหมายทุกโครงการ</h3><span class="grow"></span><span class="chip ok">ถึง/ตามแผน ' + (n.achieved + n.ontrack) + '</span><span class="chip info">ใกล้เคียง ' + n.near + '</span><span class="chip bad">ล่าช้า ' + n.behind + '</span></div><p class="small muted" style="margin:.2rem 0 .8rem">' + periodLabel() + ' · คาดการณ์สิ้นช่วง = ผลจริง + อัตราเฉลี่ยรายเดือนที่ผ่านมา × เดือนที่เหลือ</p><div class="tbl-wrap"><table class="tbl"><thead><tr><th>โครงการ</th><th class="r">ผลจริงสะสม</th><th class="r">เป้าหมาย</th><th style="min-width:160px">บรรลุเป้า</th><th class="r">คาดสิ้นช่วง</th><th>สถานะ</th></tr></thead><tbody>' +
+      gs.map(function (x) {
+        var p = x.p, g = x.g, st = GOAL_ST[g.status], u = unitOf(p);
+        return '<tr><td><a href="#/project/' + p.ProjectKey + '">' + esc(p.Emoji + ' ' + p.Label) + '</a></td><td class="r num">' + auto(g.actual) + ' <small class="muted">' + esc(u) + '</small></td><td class="r num">' + auto(g.target) + '</td><td><div class="bar" style="--c:' + p.Color + '"><i style="width:' + Math.min(100, g.pct * 100) + '%"></i></div><div class="small num">' + nf(g.pct * 100, 1) + '%</div></td><td class="r num">' + auto(g.forecast) + ' <small class="muted">(' + nf(g.forecastPct * 100) + '%)</small></td><td><span class="chip ' + st[1] + '">' + st[0] + '</span></td></tr>';
+      }).join('') + '</tbody></table></div></div>';
+  }  function viewReport() {
     var set = sett(), pf = S.repProject, s = sum(pf ? { project: pf } : {}), months = monthsOfRange(), c = U.co2(s.total.co2);
     var list = P().filter(function (p) { return !pf || p.ProjectKey === pf; });
     var allYrs = Core.summarize(S.boot.agg, P(), set, pf ? { project: pf } : {}), ys = Object.keys(allYrs.byYear).map(Number).sort();
@@ -249,7 +258,7 @@
       '<div class="container pull"><div class="card"><div class="toolbar">' + periodBar() + '<select class="input" id="rp" style="width:auto" aria-label="โครงการ"><option value="">ทุกโครงการ</option>' + P().map(function (p) { return '<option value="' + p.ProjectKey + '"' + (pf === p.ProjectKey ? ' selected' : '') + '>' + esc(p.Label) + '</option>'; }).join('') + '</select><select class="input" id="rg" style="width:auto" aria-label="รูปแบบ"><option value="month"' + (S.gran === 'month' ? ' selected' : '') + '>รายเดือน</option><option value="year"' + (S.gran === 'year' ? ' selected' : '') + '>รายปี</option></select><span class="grow"></span><button class="btn sm" id="rcsv">⬇️ ดาวน์โหลด CSV</button><button class="btn sm" id="rprint">🖨️ พิมพ์/PDF</button></div></div>' +
       '<div class="grid g4" style="margin-top:1.1rem">' + kpi('🌍', '#10b981', 'ก๊าซเรือนกระจกที่ลดได้', '<span data-to="' + c.v + '" data-d="2">0</span>', c.u) + kpi('🌳', '#65a30d', 'เทียบเท่าต้นไม้ (ต้น/ปี)', '<span data-to="' + (tr.co2 / (set.Co2AbsorbedPerTreeKgYear || 20)) + '">0</span>', 'ต้น') + kpi('♻️', '#0d9488', 'ขยะ/วัสดุที่จัดการ', '<span data-to="' + tr.kg + '">0</span>', 'กก.') + kpi('💰', '#0891b2', 'มูลค่าที่เกิดขึ้น/ประหยัดได้', '<span data-to="' + (tr.baht + tr.saved) + '">0</span>', 'บาท') + '</div>' +
       '<div class="card" style="margin-top:1.1rem"><h3>' + (S.gran === 'month' ? 'รายเดือน' : 'รายปี') + ' — ก๊าซเรือนกระจกที่ลดได้ (kgCO₂e)</h3>' + chart + '</div>' +
-      '<div class="card" style="margin-top:1.1rem"><h3>สรุปรายโครงการ</h3><div class="tbl-wrap"><table class="tbl"><thead><tr><th>โครงการ</th><th class="r">ปริมาณ</th><th class="r">จำนวนรายการ</th><th class="r">kgCO₂e</th><th class="r">สัดส่วน</th><th class="r">ต้นไม้เทียบเท่า</th><th class="r">มูลค่า (บาท)</th></tr></thead><tbody>' + rows + '</tbody><tfoot><tr><td>รวม</td><td></td><td class="r num">' + nf(tr.n) + '</td><td class="r num">' + auto(tr.co2) + '</td><td class="r">100%</td><td class="r num">' + nf(tr.trees, 2) + '</td><td class="r num">' + nf(tr.baht + tr.saved) + '</td></tr></tfoot></table></div></div>' +
+      reportGoals(list, s, months) + '<div class="card" style="margin-top:1.1rem"><h3>สรุปรายโครงการ</h3><div class="tbl-wrap"><table class="tbl"><thead><tr><th>โครงการ</th><th class="r">ปริมาณ</th><th class="r">จำนวนรายการ</th><th class="r">kgCO₂e</th><th class="r">สัดส่วน</th><th class="r">ต้นไม้เทียบเท่า</th><th class="r">มูลค่า (บาท)</th></tr></thead><tbody>' + rows + '</tbody><tfoot><tr><td>รวม</td><td></td><td class="r num">' + nf(tr.n) + '</td><td class="r num">' + auto(tr.co2) + '</td><td class="r">100%</td><td class="r num">' + nf(tr.trees, 2) + '</td><td class="r num">' + nf(tr.baht + tr.saved) + '</td></tr></tfoot></table></div></div>' +
       '<div class="card" style="margin-top:1.1rem"><h3>' + (S.gran === 'month' ? 'ตารางรายเดือน' : 'ตารางรายปี') + '</h3><div class="tbl-wrap"><table class="tbl"><thead><tr><th>' + (S.gran === 'month' ? 'เดือน' : 'ปี') + '</th><th class="r">kgCO₂e</th><th class="r">กระดาษ (แผ่น)</th><th class="r">น้ำมัน (ลิตร)</th><th class="r">ขยะ/วัสดุ (กก.)</th><th class="r">มูลค่า (บาท)</th></tr></thead><tbody>' + prow + '</tbody></table></div></div>' +
       '<div class="card method" style="margin-top:1.1rem"><h3>ที่มาและข้อจำกัดของตัวเลข</h3><p class="small muted">ตัวเลขทั้งหมดคำนวณจากรายการที่ผู้ดูแลระบบอนุมัติแล้ว × ค่าแปลงที่ตั้งไว้ด้านล่าง (ผู้ดูแลระบบปรับได้) ค่าตั้งต้นยกมาจากระบบเดิมของหน่วยงาน ควรตรวจสอบกับแหล่งอ้างอิง เช่น องค์การบริหารจัดการก๊าซเรือนกระจก (อบก./TGO) ก่อนนำไปรายงานภายนอก ค่า EM/ปุ๋ยหมักยังเป็น 0 จึงแสดงเป็นปริมาณขยะที่จัดการ ไม่รวมในก๊าซที่ลดได้</p><div class="tbl-wrap"><table class="tbl"><thead><tr><th>รายการ</th><th class="r">ค่า</th><th>หน่วย</th></tr></thead><tbody>' + factors.map(function (f) { return '<tr><td>' + f[0] + '</td><td class="r num">' + auto(f[1]) + '</td><td>' + f[2] + '</td></tr>'; }).join('') + '</tbody></table></div><h3 style="margin-top:1.2rem">สูตรรายโครงการ</h3><ul class="small muted">' + P().map(function (p) { return '<li><b>' + esc(p.Label) + ':</b> ' + esc(formula(p)) + '</li>'; }).join('') + '</ul></div></div>';
   }
@@ -296,6 +305,166 @@
   }
   function notFound() { return '<div class="container section center"><div class="big" style="font-size:4rem">🍃</div><h2>ไม่พบหน้าที่ต้องการ</h2><a class="btn primary" href="#/">กลับหน้าแรก</a></div>'; }
 
+  /* ------------------------- ส่วนเฉพาะของแต่ละโครงการ ------------------------- */
+  var TIER_ICON = { gold: '🥇', silver: '🥈', bronze: '🥉', member: '🌱', none: '' };
+  function tierChip(t) { return '<span class="chip t-' + t + '">' + (TIER_ICON[t] ? TIER_ICON[t] + ' ' : '') + esc(Core.TIER_LABEL[t]) + '</span>'; }
+  var TYPE_TH = { staff: '', dept: 'หน่วยงาน', 'public': 'ประชาชน', company: 'องค์กรภายนอก' };
+
+  function ftfSection(p, b) {
+    var cnt = b.counts, tiers = b.tiers.slice().reverse(), ppg = b.pointsPerGallon, set = sett();
+    var cards = [['gold', cnt.gold], ['silver', cnt.silver], ['bronze', cnt.bronze], ['member', cnt.member]].map(function (c) {
+      var min = (b.tiers.filter(function (t) { return t.key === c[0]; })[0] || {}).min;
+      return '<div class="kpi reveal tilt t-card t-' + c[0] + '"><div class="ico">' + TIER_ICON[c[0]] + '</div><div class="v">' + c[1] + '<span class="u">คน</span></div><div class="l"><b>' + esc(Core.TIER_LABEL[c[0]]) + '</b><br>ตั้งแต่ ' + nf(min) + ' แต้ม (' + nf(min / ppg, 1) + ' แกลลอน / ' + nf(min / ppg * (set.FtfLitersPerGallon || 4)) + ' ลิตร)</div></div>';
+    }).join('');
+    var ladder = b.tiers.slice().sort(function (x, y) { return x.min - y.min; });
+    var rows = b.people.map(function (e, i) {
+      var next = ladder.filter(function (t) { return t.min > e.points; })[0], nextTxt = next ? 'อีก ' + nf((next.min - e.points) / ppg, 1) + ' แกลลอน → ' + Core.TIER_LABEL[next.key].replace('สมาชิก ', '') : (e.tier === 'gold' ? '🏆 สูงสุดแล้ว' : '');
+      return '<tr data-ret="' + (e.returned > 0 ? 1 : 0) + '" data-out="' + (e.outstanding > 0 ? 1 : 0) + '"><td class="num">' + (i + 1) + '</td><td><b>' + esc(e.name) + '</b>' + (TYPE_TH[e.type] ? ' <span class="chip">' + TYPE_TH[e.type] + '</span>' : '') + '</td><td>' + (e.tier === 'none' ? '<span class="muted small">รอส่งแกลลอน</span>' : tierChip(e.tier)) + '</td><td class="r num"><b>' + nf(e.points) + '</b></td><td class="r num">' + nf(e.taken) + '</td><td class="r num">' + nf(e.returned) + '</td><td class="r num">' + (e.outstanding ? '<span class="chip warn">' + nf(e.outstanding) + '</span>' : '-') + '</td><td class="small muted">' + nextTxt + '</td></tr>';
+    }).join('');
+    return '<section class="section" style="padding-top:0"><div class="container"><div class="section-head"><div><span class="eyebrow">ระดับสมาชิก</span><h2>ผู้ร่วมโครงการและระดับของแต่ละคน</h2><p>บริจาค 1 แกลลอน (' + (set.FtfLitersPerGallon || 4) + ' ลิตร) = <b>' + ppg + ' แต้ม</b> · เรียงจากแต้มมากไปน้อย · แสดงชื่อเพียงบางส่วนเพื่อความเป็นส่วนตัว</p></div></div>' +
+      '<div class="grid g4">' + cards + '</div>' +
+      '<div class="card reveal" style="margin-top:1.1rem"><div class="toolbar" style="margin-bottom:.8rem"><button class="btn sm primary" data-ftf="all">ทั้งหมด (' + b.totals.participants + ')</button><button class="btn sm" data-ftf="ret">ส่งแกลลอนแล้ว</button><button class="btn sm" data-ftf="out">รับแกลลอนเปล่าไปแล้ว ยังไม่ส่ง</button><span class="grow"></span><span class="small muted">รับแกลลอนเปล่า ' + nf(b.totals.taken) + ' ใบ · ส่งแล้ว ' + nf(b.totals.returned) + ' ใบ (' + nf(b.totals.returned * (set.FtfLitersPerGallon || 4)) + ' ลิตร)</span></div>' +
+      '<div class="tbl-wrap"><table class="tbl" id="ftf-tbl"><thead><tr><th>#</th><th>ชื่อ</th><th>ระดับ</th><th class="r">แต้ม</th><th class="r">รับแกลลอนเปล่า</th><th class="r">ส่งแล้ว</th><th class="r">ค้างส่ง</th><th>เป้าหมายถัดไป</th></tr></thead><tbody>' + (rows || '<tr><td colspan="8" class="center muted" style="padding:2rem">ยังไม่มีผู้ร่วมโครงการ</td></tr>') + '</tbody></table></div></div></div></section>';
+  }
+
+  function salesSection(p) {
+    var key = p.ProjectKey, list = (S.boot.sales || []).filter(function (s) { return s.ProjectKey === key; });
+    var coll = Core.summarize(S.boot.agg, P(), sett(), { project: key }).byProject[key], isCart = p.Metric === 'cartridge', u = list[0] ? list[0].Unit : (isCart ? 'ตลับ' : 'ลิตร');
+    var sold = list.reduce(function (a, s) { return a + Number(s.Qty); }, 0), bad = list.reduce(function (a, s) { return a + Number(s.QtyUnsellable); }, 0), amt = list.reduce(function (a, s) { return a + Number(s.Amount); }, 0);
+    var rounds = list.filter(function (s) { return Number(s.Qty) > 0; }), avg = sold > 0 ? amt / sold : 0, pending = isCart ? Math.max(0, coll.q - sold - bad) : 0;
+    var tiles = isCart ? [['📥', '#7c3aed', 'รับมาจากหน่วยงานทั้งหมด', coll.q, 'ตลับ'], ['✅', '#059669', 'จำหน่ายได้', sold, 'ตลับ'], ['⚠️', '#dc2626', 'จำหน่ายไม่ได้', bad, 'ตลับ'], ['⏳', '#d97706', 'คงค้างรอจำหน่าย', pending, 'ตลับ'], ['💰', '#0891b2', 'รายได้สะสม', amt, 'บาท'], ['🏷️', '#2563eb', 'ราคาเฉลี่ย', avg, 'บาท/ตลับ']]
+      : [['🛢️', p.Color, p.Metric === 'kitchen' ? 'เก็บสะสมในครัวทั้งหมด' : 'รับบริจาคทั้งหมด', coll.liters, 'ลิตร'], ['🚚', '#d97706', 'ส่งแล้ว', sold, u], ['⏳', '#7c3aed', 'คงค้างรอส่ง', Math.max(0, coll.liters - sold), 'ลิตร'], ['🔁', '#2563eb', 'จำนวนรอบส่ง', rounds.length, 'รอบ'], ['💰', '#0891b2', 'รายได้สะสม', amt, 'บาท'], ['🏷️', '#059669', 'ราคาเฉลี่ย', avg, 'บาท/' + u]];
+    var asc = rounds.slice().reverse().slice(-24);
+    var chart = asc.length > 1 ? Charts.bars({ labels: asc.map(function (s) { return U.ym(Number(s.SaleDate.slice(0, 4)), Number(s.SaleDate.slice(5, 7))); }), series: [{ name: 'ราคา/' + u, color: p.Color, values: asc.map(function (s) { return Number(s.UnitPrice); }) }], unit: 'บาท/' + u, height: 220, label: 'ราคาต่อหน่วยแต่ละรอบ' }) : '';
+    var trs = list.map(function (s) {
+      return '<tr><td>' + U.dateTH(s.SaleDate) + '</td><td>' + (Number(s.Qty) > 0 ? (s.BuyerType === 'shop' ? '🏪 ' : '👤 ') + esc(s.Buyer) : '<span class="muted">—</span>') + '</td><td class="r num">' + (Number(s.Qty) ? nf(s.Qty) + ' ' + esc(s.Unit) : '-') + '</td>' + (isCart ? '<td class="r num">' + (Number(s.QtyUnsellable) ? '<span class="chip bad">' + nf(s.QtyUnsellable) + '</span>' : '-') + '</td>' : '') + '<td class="r num">' + (Number(s.UnitPrice) ? nf(s.UnitPrice, 2) : '-') + '</td><td class="r num">' + (Number(s.Amount) ? nf(s.Amount) : '-') + '</td></tr>';
+    }).join('');
+    return '<section class="section" style="padding-top:0"><div class="container"><div class="section-head"><div><span class="eyebrow">การจำหน่าย</span><h2>' + (isCart ? 'ตลับหมึก: รับมา จำหน่าย และราคาแต่ละรอบ' : 'รอบที่ส่ง การจำหน่าย และราคาแต่ละรอบ') + '</h2><p>ชื่อบุคคลธรรมดาไม่แสดงต่อสาธารณะ แสดงเฉพาะร้านค้า/บริษัท</p></div></div><div class="grid g-auto" style="grid-template-columns:repeat(auto-fill,minmax(170px,1fr))">' +
+      tiles.map(function (t) { return kpi(t[0], t[1], t[2], '<span data-to="' + t[3] + '" data-d="' + (t[4].indexOf('บาท/') === 0 ? 2 : 0) + '">0</span>', t[4]); }).join('') + '</div>' +
+      '<div class="grid g-split" style="margin-top:1.1rem"><div class="card reveal"><h3>รายการแต่ละรอบ (' + list.length + ')</h3><div class="tbl-wrap" style="max-height:440px"><table class="tbl"><thead><tr><th>วันที่</th><th>ผู้ซื้อ</th><th class="r">จำหน่ายได้</th>' + (isCart ? '<th class="r">จำหน่ายไม่ได้</th>' : '') + '<th class="r">ราคา/หน่วย</th><th class="r">ยอดเงิน (บาท)</th></tr></thead><tbody>' + (trs || '<tr><td colspan="6" class="center muted" style="padding:1.5rem">ยังไม่มีรอบจำหน่าย</td></tr>') + '</tbody></table></div></div><div class="card reveal"><h3>ราคาต่อหน่วยตามรอบ</h3>' + (chart || '<p class="muted">ต้องมีอย่างน้อย 2 รอบจึงแสดงกราฟ</p>') + '</div></div></div></section>';
+  }
+
+  function shareSection(p) {
+    var sh = S.boot.share || { items: [], out: [], totals: {} }, t = sh.totals, byDept = {};
+    sh.out.forEach(function (o) { byDept[o.Dept] = (byDept[o.Dept] || 0) + o.Value; });
+    var top = Object.keys(byDept).map(function (k) { return { label: k, value: byDept[k] }; }).sort(function (a, b) { return b.value - a.value; }).slice(0, 8);
+    var stock = sh.items.map(function (i) { return '<tr data-q="' + esc((i.Name + ' ' + i.Category).toLowerCase()) + '"><td><b>' + esc(i.Name) + '</b><div class="small muted">' + esc(i.Category) + '</div></td><td class="r num"><b>' + nf(i.Qty, i.Qty % 1 ? 1 : 0) + '</b> ' + esc(i.Unit) + '</td><td class="r num">' + (i.UnitValue ? nf(i.UnitValue, 2) : '-') + '</td><td class="r num">' + (i.UnitValue ? nf(i.Qty * i.UnitValue) : '-') + '</td></tr>'; }).join('');
+    var outs = sh.out.map(function (o) { return '<tr><td class="small">' + U.dateTH(o.Date) + '</td><td>' + esc(o.Dept || '-') + '</td><td>' + esc(o.Item) + '</td><td class="r num">' + nf(o.Qty, o.Qty % 1 ? 1 : 0) + ' ' + esc(o.Unit) + '</td><td class="r num">' + (o.Value ? nf(o.Value) : '-') + '</td></tr>'; }).join('');
+    return '<section class="section" style="padding-top:0"><div class="container"><div class="section-head"><div><span class="eyebrow">คลังแบ่งปัน</span><h2>ของที่คงเหลือและหน่วยงานที่นำไปใช้</h2><p>หน่วยงานเลือกเบิกของที่ต้องการได้ แทนการซื้อใหม่</p></div><div class="toolbar"><a class="btn primary" href="#/request?p=' + p.ProjectKey + '">📦 ขอเบิกของ</a><a class="btn" href="#/submit?p=' + p.ProjectKey + '">♻️ แจ้งของที่จะแบ่งปัน</a></div></div>' +
+      '<div class="grid g4">' + kpi('📦', '#059669', 'รายการคงเหลือในคลัง', '<span data-to="' + (t.itemsInStock || 0) + '">0</span>', 'รายการ') + kpi('💎', '#0891b2', 'มูลค่าของคงเหลือ', '<span data-to="' + (t.stockValue || 0) + '">0</span>', 'บาท') + kpi('🤝', '#7c3aed', 'แบ่งปันแล้ว', '<span data-to="' + (t.outCount || 0) + '">0</span>', 'ครั้ง') + kpi('💰', '#d97706', 'มูลค่าที่แบ่งปันแล้ว', '<span data-to="' + (t.outValue || 0) + '">0</span>', 'บาท') + '</div>' +
+      '<div class="grid g2" style="margin-top:1.1rem;align-items:start"><div class="card reveal"><div class="toolbar"><h3 style="margin:0">ของคงเหลือในคลัง</h3><span class="grow"></span><input class="input" id="sh-q" placeholder="ค้นหารายการ" style="width:180px"></div><div class="tbl-wrap" style="margin-top:.8rem;max-height:460px"><table class="tbl" id="sh-tbl"><thead><tr><th>รายการ</th><th class="r">คงเหลือ</th><th class="r">มูลค่า/หน่วย</th><th class="r">มูลค่ารวม</th></tr></thead><tbody>' + (stock || '<tr><td colspan="4" class="center muted" style="padding:1.5rem">ยังไม่มีของในคลัง</td></tr>') + '</tbody></table></div></div>' +
+      '<div class="card reveal"><h3>หน่วยงานที่นำไปใช้ (มูลค่า)</h3>' + (top.length ? Charts.hbars(top, p.Color, 'บาท') : '<p class="muted">ยังไม่มีข้อมูล</p>') + '<h3 style="margin-top:1.2rem">ประวัติการเบิกล่าสุด</h3><div class="tbl-wrap" style="max-height:300px"><table class="tbl"><thead><tr><th>วันที่</th><th>หน่วยงาน</th><th>รายการ</th><th class="r">จำนวน</th><th class="r">มูลค่า</th></tr></thead><tbody>' + (outs || '<tr><td colspan="5" class="center muted" style="padding:1rem">ยังไม่มีรายการ</td></tr>') + '</tbody></table></div></div></div></div></section>';
+  }
+
+  var BT_STAGE = { 1: 'ขั้นที่ 1', 2: 'ขั้นที่ 2', 3: 'ระยะบ่ม', ready: 'พร้อมเก็บ', notstarted: 'ยังไม่เริ่ม' };
+  function batchCard(b, p, today) {
+    var info = Core.batchInfo(b, today, b.LastCheck), unit = b.YieldUnit, st = b.Stock, rd = Number(b.ReadyDays), h = '';
+    var head = '<div class="toolbar"><h3 style="margin:0">รอบที่ ' + b.BatchNo + '</h3>' + ({ planned: '<span class="chip">📅 วางแผน</span>', fermenting: info.stage === 'ready' ? '<span class="chip ok">✅ พร้อมเก็บ' + (info.overdue ? ' (เลยกำหนด ' + (-info.daysLeft) + ' วัน)' : '') + '</span>' : '<span class="chip info">🔄 กำลังหมัก · ' + BT_STAGE[info.stage] + '</span>', harvested: '<span class="chip ok">📦 เก็บเกี่ยวแล้ว</span>' })[b.Status] + '</div>';
+    if (b.Status === 'planned') {
+      return '<div class="card reveal bt" style="--c:' + p.Color + '">' + head + '<p class="small muted" style="margin:.5rem 0 0">กำหนดเริ่มหมัก <b>' + U.dateTH(b.StartDate) + '</b> ' + (info.daysToStart >= 0 ? '(อีก ' + info.daysToStart + ' วัน)' : '(เลยกำหนดเริ่ม ' + (-info.daysToStart) + ' วัน)') + '<br>คาดว่าพร้อมเก็บ ' + U.dateTH(Core.addDays(b.StartDate, rd)) + '</p></div>';
+    }
+    var marks = [Number(b.Stage1Days), Number(b.Stage2Days), rd].map(function (d, i) { return '<div class="bt-m" style="left:' + (d / rd * 100) + '%"><span>' + ['วัน ' + d + '<br>ขั้น 1', 'วัน ' + d + '<br>ขั้น 2', 'วัน ' + d + '<br>พร้อมเก็บ'][i] + '</span></div>'; }).join('');
+    var pct = b.Status === 'harvested' ? 100 : Math.round(info.progress * 100);
+    h = '<div class="bt-bar"><i style="width:' + pct + '%"></i>' + marks + '</div>';
+    var line = '<dl class="kv small"><dt>เริ่มหมัก</dt><dd>' + U.dateTH(b.StartDate) + (info.day != null ? ' (วันที่ ' + info.day + ')' : '') + '</dd><dt>พร้อมเก็บ</dt><dd>' + U.dateTH(info.readyDate) + (b.Status === 'fermenting' && !info.overdue && info.daysLeft > 0 ? ' · อีก <b>' + info.daysLeft + '</b> วัน' : '') + '</dd><dt>วัตถุดิบ</dt><dd>' + nf(b.InputKg) + ' กก.' + (Number(b.Containers) ? ' · ' + nf(b.Containers) + (b.YieldUnit === 'ลิตร' ? ' ถัง' : ' กอง') : '') + '</dd>' +
+      '<dt>ผลผลิตคาดการณ์</dt><dd>' + nf(b.ExpectedYield, 1) + ' ' + unit + '</dd>' + (b.Status === 'harvested' ? '<dt>ผลผลิตจริง</dt><dd><b>' + nf(b.ActualYield, 1) + ' ' + unit + '</b>' + (Number(b.ExpectedYield) ? ' (' + nf(b.ActualYield / b.ExpectedYield * 100) + '% ของที่คาด)' : '') + '</dd><dt>เก็บเมื่อ</dt><dd>' + U.dateTH(b.HarvestDate) + '</dd>' : (info.nextCheck ? '<dt>ตรวจครั้งถัดไป</dt><dd>' + U.dateTH(info.nextCheck) + (info.checkDue ? ' <span class="chip warn">ถึงกำหนด</span>' : '') + '</dd>' : '')) + '</dl>';
+    var stock = b.Status === 'harvested' ? '<div class="alert ' + (st.remaining > 0 ? 'ok' : 'info') + ' small" style="margin-top:.6rem">คงเหลือพร้อมให้ขอรับ <b>' + nf(st.remaining, 1) + ' ' + unit + '</b> · ส่งมอบแล้ว ' + nf(st.delivered, 1) + ' · นำไปใช้เอง ' + nf(st.used, 1) + '</div>' : '';
+    return '<div class="card reveal bt" style="--c:' + p.Color + '">' + head + h + line + stock + '</div>';
+  }
+  function batchSection(p) {
+    var key = p.ProjectKey, list = (S.boot.batches || []).filter(function (b) { return b.ProjectKey === key; }), today = nowBkk().iso, unit = p.Metric === 'food' ? 'ลิตร' : 'กก.';
+    var ord = { fermenting: 0, planned: 1, harvested: 2 };
+    list.sort(function (a, b) { return ord[a.Status] - ord[b.Status] || (a.Status === 'harvested' ? String(b.StartDate).localeCompare(String(a.StartDate)) : String(a.StartDate).localeCompare(String(b.StartDate))); });
+    var rem = list.reduce(function (a, b) { return a + b.Stock.remaining; }, 0), yld = list.reduce(function (a, b) { return a + (b.Status === 'harvested' ? Number(b.ActualYield) : 0); }, 0), del = list.reduce(function (a, b) { return a + b.Stock.delivered + b.Stock.used; }, 0);
+    var run = list.filter(function (b) { return b.Status === 'fermenting'; }).length, kg = list.reduce(function (a, b) { return a + (b.Status === 'planned' ? 0 : Number(b.InputKg)); }, 0);
+    return '<section class="section" style="padding-top:0"><div class="container"><div class="section-head"><div><span class="eyebrow">รอบการหมัก</span><h2>ไทม์ไลน์รอบหมัก</h2><p>ขั้นที่ 1 → ขั้นที่ 2 → บ่ม → พร้อมเก็บ · ติดตามวันที่คาดว่าจะพร้อมและปริมาณคงเหลือ</p></div><a class="btn primary" href="#/request?p=' + key + '">🧴 ขอรับ' + esc(p.Label) + '</a></div>' +
+      '<div class="grid g4">' + kpi('🔄', p.Color, 'รอบที่กำลังหมัก', '<span data-to="' + run + '">0</span>', 'รอบ') + kpi('📦', '#059669', 'คงเหลือพร้อมให้ขอรับ', '<span data-to="' + rem + '" data-d="1">0</span>', unit) + kpi('🏭', '#2563eb', 'ผลผลิตสะสม', '<span data-to="' + yld + '" data-d="1">0</span>', unit) + kpi('♻️', '#0d9488', 'วัตถุดิบที่จัดการ', '<span data-to="' + kg + '">0</span>', 'กก.') + '</div>' +
+      '<div class="grid g-auto" style="margin-top:1.1rem;grid-template-columns:repeat(auto-fill,minmax(340px,1fr))">' + (list.map(function (b) { return batchCard(b, p, today); }).join('') || '<div class="card center muted">ยังไม่มีรอบหมัก</div>') + '</div></div></section>';
+  }
+
+  /* ------------------------- เป้าหมาย: สะสม / คาดการณ์ / สถานะ ------------------------- */
+  var GOAL_ST = { achieved: ['ถึงเป้าหมายแล้ว 🎉', 'ok'], ontrack: ['เป็นไปตามแผน', 'ok'], near: ['ใกล้เคียงแผน', 'info'], behind: ['ล่าช้ากว่าแผน', 'bad'], notstarted: ['ยังไม่เริ่มช่วงนี้', ''] };
+  /** สถิติเทียบเป้าหมายของ 1 โครงการ ในช่วง months (12 เดือน) — s = ผล summarize ที่มี byMonth */
+  function goalStats(p, months, s) {
+    var key = p.ProjectKey, tgt = Core.targetSum(S.boot.targets, key, months); if (!(tgt > 0)) return null;
+    var now = nowBkk(), cur = now.y * 100 + now.m, n = months.length;
+    var act = months.map(function (x) { var b = s.byMonth[x.y + '-' + x.m]; return b && b.byProject[key] ? b.byProject[key].q : 0; });
+    var tm = months.map(function (x) { return Core.targetSum(S.boot.targets, key, [x]); });
+    var idx = months.filter(function (x) { return x.y * 100 + x.m <= cur; }).length;           // จำนวนเดือนที่ถึงแล้ว (รวมเดือนปัจจุบัน)
+    var sum_ = function (a, k) { return a.slice(0, k).reduce(function (q, v) { return q + v; }, 0); };
+    var actual = sum_(act, n), actToDate = sum_(act, idx), tgtToDate = sum_(tm, idx);
+    var inMonth = idx > 0 && idx < n && months[idx - 1].y * 100 + months[idx - 1].m === cur, complete = inMonth ? idx - 1 : idx;
+    var avg = complete > 0 ? sum_(act, complete) / complete : (idx > 0 ? actToDate / idx : 0);
+    var remain = n - idx, forecast = idx >= n ? actual : actual + avg * remain;
+    var ratio = tgtToDate > 0 ? actToDate / tgtToDate : (actual > 0 ? 1 : 0);
+    var status = idx <= 0 ? 'notstarted' : actual >= tgt ? 'achieved' : ratio >= 1 ? 'ontrack' : ratio >= .85 ? 'near' : 'behind';
+    var cumA = [], cumT = [], cumF = [], a = 0, tt = 0, f = null;
+    for (var i = 0; i < n; i++) {
+      tt += tm[i]; cumT.push(tt);
+      if (i < idx) { a += act[i]; cumA.push(a); cumF.push(i === idx - 1 && idx < n ? a : null); f = a; } else { cumA.push(null); f = f == null ? 0 : f + avg; cumF.push(idx > 0 && idx < n ? f : null); }
+    }
+    return { target: tgt, actual: actual, pct: actual / tgt, forecast: forecast, forecastPct: forecast / tgt, status: status, remain: remain, needPerMonth: remain > 0 ? Math.max(0, tgt - actual) / remain : 0, avg: avg, cumA: cumA, cumT: cumT, cumF: cumF };
+  }
+  function goalSection(p) {
+    var months = monthsOfRange(), s = sum({ project: p.ProjectKey }), g = goalStats(p, months, s); if (!g) return '';
+    var u = unitOf(p), st = GOAL_ST[g.status];
+    var chart = Charts.lines({ labels: months.map(function (x) { return U.MSHORT[x.m - 1]; }), unit: u, label: 'ผลสะสมเทียบเป้าสะสม', height: 250,
+      series: [{ name: 'เป้าสะสม', color: '#f59e0b', values: g.cumT, dashed: true, width: 2.5 }, { name: 'ผลจริงสะสม', color: p.Color, values: g.cumA, area: true }, { name: 'คาดการณ์ (ตามอัตราเดิม)', color: p.Color, values: g.cumF, dotted: true, width: 3 }] });
+    var note = g.status === 'achieved' ? 'ผลสะสมถึงเป้าหมายของ' + (S.period.type === 'fiscal' ? 'ปีงบประมาณ' : 'ปี') + 'นี้แล้ว' : g.remain > 0 ? 'เหลืออีก ' + g.remain + ' เดือน ต้องทำเฉลี่ยเดือนละ <b>' + nf(g.needPerMonth, g.needPerMonth < 100 ? 1 : 0) + ' ' + esc(u) + '</b> จึงจะถึงเป้า (ที่ผ่านมาเฉลี่ย ' + nf(g.avg, g.avg < 100 ? 1 : 0) + '/เดือน)' : 'สิ้นสุดช่วงเวลาแล้ว';
+    return '<section class="section" style="padding-top:0"><div class="container"><div class="section-head"><div><span class="eyebrow">เป้าหมาย</span><h2>ความคืบหน้าสะสมเทียบเป้าหมาย</h2><p>' + periodLabel() + ' · เป้าหมายรวม ' + nf(g.target) + ' ' + esc(u) + '</p></div><span class="chip ' + st[1] + '" style="font-size:.9rem;padding:.35rem .9rem">' + st[0] + '</span></div>' +
+      '<div class="grid g-split"><div class="card reveal">' + chart + '<div class="legend" style="margin-top:.4rem"><span><i style="background:#f59e0b"></i>เป้าสะสม</span><span><i style="background:' + p.Color + '"></i>ผลจริงสะสม</span><span><i style="background:' + p.Color + ';opacity:.45"></i>คาดการณ์</span></div></div>' +
+      '<div class="card reveal"><div style="display:flex;align-items:center;gap:1rem">' + Charts.ring(Math.min(1, g.pct), p.Color, 84) + '<div><div class="small muted">บรรลุเป้าหมาย</div><div style="font:700 1.6rem Prompt,sans-serif">' + nf(g.pct * 100, 1) + '%</div></div></div><dl class="kv" style="margin-top:1rem"><dt>ผลจริงสะสม</dt><dd><b>' + nf(g.actual, g.actual < 100 ? 1 : 0) + '</b> ' + esc(u) + '</dd><dt>เป้าหมาย</dt><dd>' + nf(g.target) + ' ' + esc(u) + '</dd><dt>คาดการณ์สิ้นช่วง</dt><dd><b>' + nf(g.forecast, g.forecast < 100 ? 1 : 0) + '</b> ' + esc(u) + ' (' + nf(g.forecastPct * 100) + '% ของเป้า)</dd></dl><p class="small muted" style="margin:.8rem 0 0">' + note + '</p></div></div></div></section>';
+  }
+
+  /* ------------------------- Paperless: รายหน่วยงาน ------------------------- */
+  function deptSection(p) {
+    var key = p.ProjectKey, r = range(), months = monthsOfRange(), u = unitOf(p);
+    var rows = (S.boot.deptMonthly || []).filter(function (d) { var ym = d.Year * 100 + d.Month; return d.ProjectKey === key && ym >= r.from && ym <= r.to; });
+    var by = {}; rows.forEach(function (d) { var e = by[d.Dept] || (by[d.Dept] = { name: d.Dept, qty: 0, qty2: 0, m: {}, months: 0 }); e.qty += d.Qty; e.qty2 += d.Qty2; e.m[d.Year * 100 + d.Month] = d; if (d.Qty > 0) e.months++; });
+    var list = Object.keys(by).map(function (k) { return by[k]; }).sort(function (a, b) { return b.qty - a.qty || a.name.localeCompare(b.name); });
+    var total = list.reduce(function (a, e) { return a + e.qty; }, 0), total2 = list.reduce(function (a, e) { return a + e.qty2; }, 0);
+    var now = nowBkk(), cur = now.y * 100 + now.m, ymList = months.map(function (x) { return x.y * 100 + x.m; });
+    var refYm = ymList.indexOf(cur) >= 0 ? cur : ymList.filter(function (v) { return rows.some(function (d) { return d.Year * 100 + d.Month === v; }); }).pop() || ymList[ymList.length - 1];
+    var reported = {}; rows.forEach(function (d) { if (d.Year * 100 + d.Month === refYm && d.Qty > 0) reported[d.Dept] = 1; });
+    var allDepts = (S.boot.departments || []).map(function (d) { return d.name; }), missing = allDepts.filter(function (n) { return !reported[n]; }), repN = allDepts.length - missing.length;
+    var refLabel = U.MONTHS[refYm % 100 - 1] + ' ' + U.be(Math.floor(refYm / 100));
+    var rank = list.slice(0, 15).map(function (e) { return { label: e.name, value: e.qty }; });
+    var maxCell = 0; list.forEach(function (e) { Object.keys(e.m).forEach(function (k) { if (e.m[k].Qty > maxCell) maxCell = e.m[k].Qty; }); });
+    var colTot = ymList.map(function (ym) { return list.reduce(function (a, e) { return a + (e.m[ym] ? e.m[ym].Qty : 0); }, 0); });
+    var cell = function (e, ym) {
+      var d = e.m[ym]; if (!d || !(d.Qty > 0)) return '<td class="hm-c hm-0">·</td>';
+      var a = .14 + .78 * Math.sqrt(d.Qty / (maxCell || 1));
+      return '<td class="hm-c" style="background:color-mix(in srgb,' + p.Color + ' ' + Math.round(a * 100) + '%,transparent);color:' + (a > .55 ? '#fff' : 'inherit') + '" data-tip="' + esc(e.name + '\n' + U.MONTHS[ym % 100 - 1] + ' ' + U.be(Math.floor(ym / 100)) + '\n' + auto(d.Qty) + ' ' + u + (d.Qty2 ? ' · ' + auto(d.Qty2) + ' เรื่อง' : '')) + '">' + nf(d.Qty) + '</td>';
+    };
+    var trs = list.map(function (e, i) {
+      return '<tr><td class="num">' + (i + 1) + '</td><td><b>' + esc(e.name) + '</b></td><td class="r num"><b>' + nf(e.qty) + '</b></td><td class="r num">' + (e.qty2 ? nf(e.qty2) : '-') + '</td><td class="r num">' + (total ? nf(e.qty / total * 100, 1) + '%' : '-') + '</td><td class="r num">' + e.months + '/12</td></tr>';
+    }).join('');
+    var heat = list.map(function (e) { return '<tr><th class="hm-n" scope="row" title="' + esc(e.name) + '">' + esc(e.name) + '</th>' + ymList.map(function (ym) { return cell(e, ym); }).join('') + '<td class="hm-t num">' + nf(e.qty) + '</td></tr>'; }).join('');
+    return '<section class="section" style="padding-top:0"><div class="container"><div class="section-head"><div><span class="eyebrow">รายหน่วยงาน</span><h2>จำนวน' + esc(u) + 'ที่ลดได้ของแต่ละหน่วยงาน</h2><p>' + periodLabel() + ' · ' + list.length + ' หน่วยงานที่รายงาน · รวม ' + nf(total) + ' ' + esc(u) + (total2 ? ' · ' + nf(total2) + ' เรื่อง' : '') + '</p></div><div class="toolbar no-print"><button class="btn sm" data-csv-dept="' + key + '">⬇️ CSV</button><button class="btn sm" onclick="window.print()">🖨️ พิมพ์</button></div></div>' +
+      '<div class="grid g-split" style="align-items:start"><div class="card reveal"><h3>อันดับหน่วยงาน (' + esc(u) + ')</h3><div class="tbl-wrap" style="max-height:520px"><table class="tbl"><thead><tr><th>#</th><th>หน่วยงาน</th><th class="r">' + esc(u) + '</th><th class="r">จำนวนเรื่อง</th><th class="r">สัดส่วน</th><th class="r">เดือนที่รายงาน</th></tr></thead><tbody>' + (trs || '<tr><td colspan="6" class="center muted" style="padding:1.5rem">ยังไม่มีข้อมูลรายหน่วยงานในช่วงนี้</td></tr>') + '</tbody></table></div></div>' +
+      '<div class="card reveal"><h3>15 อันดับแรก</h3>' + (rank.length ? Charts.hbars(rank, p.Color, u) : '<p class="muted">ยังไม่มีข้อมูล</p>') + '</div></div>' +
+      '<div class="card reveal" style="margin-top:1.1rem"><h3>หน่วยงาน × เดือน <span class="small muted" style="font-weight:400">(สีเข้ม = ' + esc(u) + 'มาก)</span></h3><div class="tbl-wrap hm-wrap"><table class="tbl hm"><thead><tr><th>หน่วยงาน</th>' + months.map(function (x) { return '<th class="hm-c">' + U.MSHORT[x.m - 1] + '</th>'; }).join('') + '<th class="hm-t">รวม</th></tr></thead><tbody>' + (heat || '<tr><td colspan="14" class="center muted" style="padding:1.5rem">ยังไม่มีข้อมูล</td></tr>') + '</tbody><tfoot><tr><td>รวมทุกหน่วยงาน</td>' + colTot.map(function (v) { return '<td class="hm-c num">' + (v ? nf(v) : '·') + '</td>'; }).join('') + '<td class="hm-t num">' + nf(total) + '</td></tr></tfoot></table></div></div>' +
+      '<div class="card reveal" style="margin-top:1.1rem"><div class="toolbar"><h3 style="margin:0">สถานะการรายงานเดือน' + refLabel + '</h3><span class="grow"></span><span class="chip ' + (repN >= allDepts.length * .8 ? 'ok' : 'warn') + '">รายงานแล้ว ' + repN + ' / ' + allDepts.length + ' หน่วยงาน</span></div><div class="bar" style="--c:' + p.Color + ';margin:.7rem 0"><i style="width:' + (allDepts.length ? repN / allDepts.length * 100 : 0) + '%"></i></div>' +
+      '<details><summary class="small" style="cursor:pointer">ดูรายชื่อหน่วยงานที่ยังไม่รายงานเดือนนี้ (' + missing.length + ')</summary><div class="legend" style="margin-top:.6rem;gap:.4rem">' + missing.map(function (n) { return '<span class="chip">' + esc(n) + '</span>'; }).join('') + '</div></details></div></div></section>';
+  }
+  function deptCsv(key) {
+    var p = proj(key), r = range(), months = monthsOfRange(), u = unitOf(p);
+    var rows = (S.boot.deptMonthly || []).filter(function (d) { var ym = d.Year * 100 + d.Month; return d.ProjectKey === key && ym >= r.from && ym <= r.to; }), by = {};
+    rows.forEach(function (d) { var e = by[d.Dept] || (by[d.Dept] = { m: {}, qty: 0, qty2: 0 }); e.m[d.Year * 100 + d.Month] = d.Qty; e.qty += d.Qty; e.qty2 += d.Qty2; });
+    var out = [['หน่วยงาน'].concat(months.map(function (x) { return U.MSHORT[x.m - 1] + ' ' + U.be(x.y); }), ['รวม (' + u + ')', 'จำนวนเรื่อง'])];
+    Object.keys(by).sort(function (a, b) { return by[b].qty - by[a].qty; }).forEach(function (n) { out.push([n].concat(months.map(function (x) { return by[n].m[x.y * 100 + x.m] || ''; }), [by[n].qty, by[n].qty2])); });
+    U.csv(p.Label + '_รายหน่วยงาน_' + S.period.type + '_' + U.be(S.period.year) + '.csv', out);
+  }
+  function projectExtras(p) {
+    var h = '', b = S.boot.boards && S.boot.boards[p.ProjectKey];
+    if (b) h += ftfSection(p, b);
+    if (['cartridge', 'oil', 'kitchen'].indexOf(p.Metric) >= 0) h += salesSection(p);
+    if (p.Metric === 'share') h += shareSection(p);
+    if (p.Metric === 'food' || p.Metric === 'leaf') h += batchSection(p);
+    if (p.Mode === 'monthly') h += deptSection(p);
+    return h;
+  }
+
   /* ------------------------------- ขอรับผลิตภัณฑ์ ------------------------------- */
   var REQ_ST = { pending: ['รอพิจารณา', 'warn'], approved: ['อนุมัติแล้ว — รอแจ้งวันรับ', 'info'], ready: ['พร้อมให้รับแล้ว', 'ok'], received: ['รับแล้ว', 'ok'], rejected: ['ไม่อนุมัติ', 'bad'], cancelled: ['ยกเลิกแล้ว', ''] };
   var FLAG = { staff: 'ForStaff', dept: 'ForDept', 'public': 'ForPublic', company: 'ForCompany' };
@@ -304,17 +473,24 @@
   function viewRequest(q) {
     var all = requestables(); if (!all.length) return '<div class="container section"><div class="alert warn">ยังไม่มีโครงการที่เปิดให้ขอรับผลิตภัณฑ์</div></div>';
     rq.group = q.g || rq.group || 'staff'; rq.pre = q.p || ''; try { form.saved = JSON.parse(localStorage.getItem('env.me') || '{}'); } catch (e) { form.saved = {}; }
-    return '<section class="page-head"><div class="container"><span class="eyebrow" style="color:#6ee7b7">ขอรับผลิตภัณฑ์</span><h1>ขอรับน้ำยา EM / ปุ๋ยหมัก</h1><p>ผลิตภัณฑ์จากเศษอาหารและใบไม้ของโรงพยาบาล ลงทะเบียนขอรับตามนัด — ผู้ดูแลจะพิจารณาและแจ้งวันรับ</p></div></section>' +
+    return '<section class="page-head"><div class="container"><span class="eyebrow" style="color:#6ee7b7">ขอรับผลิตภัณฑ์</span><h1>ขอรับผลิตภัณฑ์ / เบิกของแบ่งปัน</h1><p>น้ำยา EM ปุ๋ยหมัก และวัสดุสำนักงานในคลังแบ่งปัน — ลงทะเบียนขอตามนัด ผู้ดูแลจะพิจารณาและแจ้งวันรับ</p></div></section>' +
       '<div class="container pull grid g-split" style="align-items:start;max-width:1100px"><div class="card" id="rq-card"><div class="lbl">1. ท่านเป็นใคร</div><div class="seg" id="seg">' + GROUPS.map(function (g) { return '<button type="button" data-g="' + g[0] + '" class="' + (g[0] === rq.group ? 'on' : '') + '"><span class="e">' + g[1] + '</span>' + g[2] + '<small>' + g[3] + '</small></button>'; }).join('') + '</div>' +
       '<form id="rf" class="form" style="margin-top:1.2rem" novalidate autocomplete="off"><div id="who"></div><div id="what"></div><div class="hp" aria-hidden="true"><input name="hp" tabindex="-1" autocomplete="off"></div><div id="rf-msg"></div></form></div>' +
       '<div class="card"><h3>ตรวจสอบสถานะคำขอ</h3><p class="small muted">กรอกรหัสคำขอและเบอร์โทรที่ใช้ขอ</p><form id="rs" class="form" novalidate><div class="field"><label for="rs-id">รหัสคำขอ</label><input id="rs-id" name="id" placeholder="RQ-XXXXXXXX" style="text-transform:uppercase"></div><div class="field"><label for="rs-ph">โทรศัพท์</label><input id="rs-ph" name="phone" inputmode="tel"></div><div id="rs-msg"></div><button class="btn" type="submit">ตรวจสอบ</button></form></div></div>';
+  }
+  function rqStock(p) {
+    if (p.Metric !== 'food' && p.Metric !== 'leaf') return '';
+    var list = (S.boot.batches || []).filter(function (b) { return b.ProjectKey === p.ProjectKey; }), rem = list.reduce(function (a, b) { return a + b.Stock.remaining; }, 0);
+    var next = list.filter(function (b) { return b.Status === 'fermenting'; }).map(function (b) { return Core.batchInfo(b, nowBkk().iso, b.LastCheck).readyDate; }).sort()[0], unit = p.Metric === 'food' ? 'ลิตร' : 'กก.';
+    return '<div class="alert ' + (rem > 0 ? 'ok' : 'warn') + ' small">คงเหลือพร้อมให้ขอรับตอนนี้ <b>' + nf(rem, 1) + ' ' + unit + '</b>' + (next ? ' · รอบที่กำลังหมักคาดว่าพร้อมเก็บ ' + U.dateTH(next) : '') + '</div>';
   }
   function rqWhat(g) {
     var avail = requestables(g); if (!avail.length) return '<div class="alert warn">ยังไม่มีผลิตภัณฑ์ที่เปิดรับคำขอจากกลุ่มนี้</div>';
     var cur = avail.some(function (p) { return p.ProjectKey === rq.pid; }) ? rq.pid : (avail.some(function (p) { return p.ProjectKey === rq.pre; }) ? rq.pre : avail[0].ProjectKey); rq.pid = cur;
     var p = proj(cur), units = Core.splitList(p.RequestUnits || p.Units), now = nowBkk(), sv = form.saved || {};
     return '<div class="lbl">3. รายละเอียดคำขอ</div><div class="row3"><div class="field" style="grid-column:span 2"><label class="req" for="project">ผลิตภัณฑ์</label><select id="project" name="project">' + avail.map(function (x) { return '<option value="' + x.ProjectKey + '"' + (x.ProjectKey === cur ? ' selected' : '') + '>' + esc(x.Emoji + ' ' + x.Label) + '</option>'; }).join('') + '</select></div>' +
-      '<div class="field"><label class="req" for="qty">จำนวน</label><div style="display:flex;gap:.4rem"><input id="qty" name="qty" type="number" min="0" step="any" inputmode="decimal"><select name="unit" aria-label="หน่วย" style="width:auto" class="input">' + units.map(function (u) { return '<option>' + esc(u) + '</option>'; }).join('') + '</select></div></div></div>' +
+      (p.Metric === 'share' ? '<div class="field"><label class="req" for="qty">จำนวน</label><input id="qty" name="qty" type="number" min="0" step="any" inputmode="decimal"></div></div><div class="field"><label class="req" for="itemId">รายการที่ต้องการเบิก</label><select id="itemId" name="itemId"><option value="">— เลือกรายการ —</option>' + ((S.boot.share || {}).items || []).map(function (i) { return '<option value="' + esc(i.ItemID) + '">' + esc(i.Name + ' — คงเหลือ ' + i.Qty + ' ' + i.Unit) + '</option>'; }).join('') + '</select></div>' :
+        '<div class="field"><label class="req" for="qty">จำนวน</label><div style="display:flex;gap:.4rem"><input id="qty" name="qty" type="number" min="0" step="any" inputmode="decimal"><select name="unit" aria-label="หน่วย" style="width:auto" class="input">' + units.map(function (u) { return '<option>' + esc(u) + '</option>'; }).join('') + '</select></div></div></div>' + rqStock(p)) +
       '<div class="field"><label class="req" for="purpose">วัตถุประสงค์การใช้งาน</label><input id="purpose" name="purpose" maxlength="200" placeholder="เช่น ดับกลิ่นห้องน้ำ รดต้นไม้หน้าอาคาร"></div><div class="row2"><div class="field"><label for="place">สถานที่ที่จะนำไปใช้</label><input id="place" name="place" maxlength="200"></div><div class="field"><label for="wantedDate">วันที่ต้องการรับ</label><input id="wantedDate" name="wantedDate" type="date" min="' + now.iso + '"></div></div>' +
       '<div class="row2"><div class="field"><label class="req" for="phone">โทรศัพท์ติดต่อ</label><input id="phone" name="phone" inputmode="tel" maxlength="20" value="' + esc(sv.phone || '') + '"></div><div class="field"><label for="email">อีเมล</label><input id="email" name="email" type="email" maxlength="120"></div></div><div class="field"><label for="note">หมายเหตุ</label><textarea id="note" name="note" rows="2" maxlength="400"></textarea></div>' +
       (g !== 'dept' ? '<label class="small"><input type="checkbox" name="consent" value="1"> ข้าพเจ้ายอมรับ<a href="#/privacy" target="_blank" rel="noopener">ประกาศการคุ้มครองข้อมูลส่วนบุคคล</a></label>' : '') + '<button class="btn primary lg" type="submit" id="rbtn">ส่งคำขอ</button>';
@@ -380,11 +556,17 @@
 
   /* delegated events */
   document.addEventListener('change', function (e) {
-    if (e.target.id === 'pt') { S.period.type = e.target.value; clampYear(); route(); }
+    if (e.target.id === 'pt') { S.period.type = e.target.value; try { localStorage.setItem('env.ptype', S.period.type); } catch (x) { /* */ } clampYear(); route(); }
     else if (e.target.id === 'py') { S.period.year = Number(e.target.value); route(); }
   });
   function clampYear() { var ys = years(); if (ys.indexOf(S.period.year) < 0) S.period.year = ys[0]; }
+  document.addEventListener('input', function (e) {
+    if (e.target.id === 'sh-q') { var q = e.target.value.trim().toLowerCase(); $$('#sh-tbl tbody tr').forEach(function (tr) { tr.style.display = !q || (tr.dataset.q || '').indexOf(q) >= 0 ? '' : 'none'; }); }
+  });
   document.addEventListener('click', function (e) {
+    var dc = e.target.closest('[data-csv-dept]'); if (dc) { deptCsv(dc.dataset.csvDept); return; }
+    var ft = e.target.closest('[data-ftf]');
+    if (ft) { var m = ft.dataset.ftf; $$('[data-ftf]').forEach(function (x) { x.classList.toggle('primary', x === ft); }); $$('#ftf-tbl tbody tr').forEach(function (tr) { tr.style.display = m === 'all' || (m === 'ret' && tr.dataset.ret === '1') || (m === 'out' && tr.dataset.out === '1') ? '' : 'none'; }); return; }
     var b = e.target.closest('[data-if]'); if (b) { S.iniFilter = b.dataset.if; route(); return; }
     var i = e.target.closest('[data-ini]'); if (i) { iniModal(i.dataset.ini); return; }
     var a = e.target.closest('[data-again]'); if (a) { e.preventDefault(); route(); return; }

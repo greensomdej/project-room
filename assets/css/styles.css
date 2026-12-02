@@ -224,3 +224,27 @@ table.tbl { width: 100%; border-collapse: collapse; font-size: .9rem; } .tbl th 
   body { background: #fff; color: #000; font-size: 12px; } .card, .kpi { box-shadow: none !important; break-inside: avoid; } .page-head { background: #fff !important; color: #000; padding: 0; } .page-head p { color: #333; }
   .pull { margin-top: 0; } .reveal { opacity: 1 !important; translate: none !important; }
 }
+
+/* ---------- ระดับสมาชิก / รอบหมัก ---------- */
+.chip.t-gold { background: linear-gradient(135deg, #fde68a, #fbbf24); color: #78350f; border-color: transparent; }
+.chip.t-silver { background: linear-gradient(135deg, #e5e7eb, #cbd5e1); color: #1f2937; border-color: transparent; }
+.chip.t-bronze { background: linear-gradient(135deg, #fed7aa, #fb923c); color: #7c2d12; border-color: transparent; }
+.chip.t-member { background: #d1fae5; color: #065f46; border-color: transparent; }
+.t-card.t-gold { --c: #f59e0b; } .t-card.t-silver { --c: #94a3b8; } .t-card.t-bronze { --c: #c2410c; } .t-card.t-member { --c: #10b981; }
+.t-card .ico { font-size: 1.6rem; background: transparent; width: auto; height: auto; }
+.bt .kv { margin-top: .6rem; }
+.bt-bar { position: relative; height: 12px; border-radius: 99px; background: var(--bg2); margin: 1.1rem 0 2.6rem; }
+.bt-bar > i { display: block; height: 100%; border-radius: 99px; background: linear-gradient(90deg, var(--c), color-mix(in srgb, var(--c) 55%, #fff)); transition: width 1s cubic-bezier(.2, .8, .2, 1); }
+.bt-m { position: absolute; top: -4px; width: 2px; height: 20px; background: var(--muted); opacity: .6; }
+.bt-m span { position: absolute; top: 24px; left: 0; transform: translateX(-50%); font-size: .68rem; line-height: 1.2; text-align: center; color: var(--muted); white-space: nowrap; }
+.bt-m:last-child span { transform: translateX(-85%); }
+[data-theme='dark'] .chip.t-gold { color: #451a03; } [data-theme='dark'] .chip.t-silver { color: #111827; } [data-theme='dark'] .chip.t-bronze { color: #431407; } [data-theme='dark'] .chip.t-member { background: #064e3b; color: #a7f3d0; }
+/* ---------- แผนความร้อน หน่วยงาน × เดือน ---------- */
+.hm-wrap { max-height: 560px; } table.hm { font-size: .82rem; min-width: 880px; } .hm th, .hm td { padding: .4rem .5rem; }
+.hm .hm-n { position: sticky; left: 0; z-index: 1; background: var(--surface); text-align: left; font-weight: 500; max-width: 220px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; box-shadow: 1px 0 0 var(--line); }
+.hm thead th { text-align: center; } .hm thead th:first-child { text-align: left; position: sticky; left: 0; z-index: 2; }
+.hm .hm-c { text-align: center; min-width: 54px; border-left: 1px solid color-mix(in srgb, var(--line) 60%, transparent); font-variant-numeric: tabular-nums; } .hm .hm-0 { color: var(--line); }
+.hm .hm-t { text-align: right; font-weight: 700; background: var(--surface2); } .hm tfoot td { position: sticky; bottom: 0; }.gr input.gc { width: 62px; padding: .3rem .35rem; border: 1px solid transparent; border-radius: 6px; background: transparent; text-align: right; font: inherit; font-variant-numeric: tabular-nums; }
+.gr input.gc:hover:not(:disabled) { border-color: var(--line); } .gr input.gc:focus { outline: none; border-color: var(--brand2); background: var(--surface); box-shadow: 0 0 0 3px color-mix(in srgb, var(--brand2) 25%, transparent); }
+.gr input.gc.chg { background: #dbeafe; border-color: #93c5fd; } .gr input.gc.pend { background: #fef3c7; } .gr input.gc:disabled { opacity: .35; cursor: not-allowed; } .gc-td { padding: .1rem !important; }
+[data-theme='dark'] .gr input.gc.chg { background: #1e3a8a; } [data-theme='dark'] .gr input.gc.pend { background: #78350f; }

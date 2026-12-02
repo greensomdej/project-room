@@ -1,7 +1,7 @@
 /* เซิร์ฟเวอร์จำลอง (โหมดสาธิต) — เก็บข้อมูลใน localStorage ของเบราว์เซอร์ ใช้ Core.js ตัวเดียวกับของจริง */
 (function (w) {
   'use strict';
-  var VER = 'v5', PFX = 'envdemo.' + VER + '.';
+  var VER = 'v7', PFX = 'envdemo.' + VER + '.';
 
   function LocalDb() { this.mem = {}; }
   LocalDb.prototype.load = function (t) {
@@ -13,6 +13,8 @@
   LocalDb.prototype.all = function (t) { return this.load(t).map(function (r) { return Object.assign({}, r); }); };
   LocalDb.prototype.append = function (t, o) { this.load(t).push(Object.assign({}, o)); this.save(t); };
   LocalDb.prototype.update = function (t, k, v, patch) { var hit = false; this.load(t).forEach(function (r) { if (String(r[k]) === String(v)) { Object.assign(r, patch); hit = true; } }); if (hit) this.save(t); return hit; };
+  LocalDb.prototype.appendMany = function (t, list) { var a = this.load(t); list.forEach(function (o) { a.push(Object.assign({}, o)); }); this.save(t); };
+  LocalDb.prototype.updateMany = function (t, k, patches) { var n = 0; this.load(t).forEach(function (r) { var p = patches[String(r[k])]; if (p) { Object.assign(r, p); n++; } }); if (n) this.save(t); return n; };
   LocalDb.prototype.remove = function (t, k, v) { var a = this.load(t), n = a.length; this.mem[t] = a.filter(function (r) { return String(r[k]) !== String(v); }); this.save(t); return this.mem[t].length < n; };
   LocalDb.prototype.replace = function (t, rows) { this.mem[t] = rows.map(function (r) { return Object.assign({}, r); }); this.save(t); };
 
@@ -49,6 +51,12 @@
       recs.push({ RecordID: 'R-S' + (++n).toString(36).toUpperCase().padStart(5, '0'), ProjectKey: pk, Kind: kind, Date: y + '-' + pad(m) + '-' + pad(d), Year: y, Month: m, SubmitterType: type, SubmitterRef: ref, SubmitterName: name, DeptName: dept || '',
         Item: o.item || '', Category: o.cat || '', Qty: o.qty, Unit: o.unit, Qty2: o.qty2 || 0, Amount: o.amount || 0, Note: o.note || '', Status: o.status || 'approved', Source: 'demo', ReviewedBy: 'งานสิ่งแวดล้อม', ReviewedAt: y + '-' + pad(m) + '-' + pad(d) + ' 10:00:00', CreatedAt: y + '-' + pad(m) + '-' + pad(d) + ' 09:' + pad(ri(0, 59)) + ':00', UpdatedAt: t });
     }
+    var sales = [], sn = 0;
+    function sale(pk, y, m, d, buyer, qty, unit, unsell, price) {
+      var id = 'S' + (++sn); var amt = Math.round(qty * price * 100) / 100, shop = /ร้าน|บริษัท|โทนเนอร์/.test(buyer);
+      sales.push({ SaleID: 'SALE-' + id, ProjectKey: pk, SaleDate: y + '-' + pad(m) + '-' + pad(d), BuyerName: buyer, BuyerType: shop ? 'shop' : 'person', Address: shop ? '99 หมู่ 1 ต.ทุ่งสุขลา อ.ศรีราชา จ.ชลบุรี (ตัวอย่าง)' : '', Phone: '', Qty: qty, Unit: unit, QtyUnsellable: unsell, UnitPrice: price, Amount: amt, Note: '', CreatedBy: 'ระบบ', CreatedAt: t });
+      if (amt > 0) { add(pk, 'revenue', y, m, d, 'dept', 'admin', 'ผู้ดูแลระบบ', '', { qty: qty, unit: unit, amount: amt, item: 'จำหน่าย' }); recs[recs.length - 1].RecordID = 'SALE-' + id; recs[recs.length - 1].Source = 'sale'; }
+    }
     var cats = Core.splitList(P.filter(function (p) { return p.ProjectKey === 'nextgen'; })[0].Categories), shareCats = Core.splitList(P.filter(function (p) { return p.ProjectKey === 'share'; })[0].Categories);
     for (var y = CY - 2; y <= CY; y++) {
       var last = y === CY ? CM : 12;
@@ -57,21 +65,58 @@
         depts.slice(0, 14).forEach(function (d, di) { if (y === CY - 2 && di > 6) return; if (R() < .12) return; add('paperless', 'collect', y, m, 1, 'dept', d.DepartmentID, d.DepartmentName, d.DepartmentName, { qty: Math.round(rnd(25, 150) * grow * (1 - di / 30)), qty2: ri(8, 40), unit: 'แผ่น' }); });
         for (var k = 0; k < ri(2, 5); k++) { var dd = pick(depts); add('nextgen', 'collect', y, m, ri(1, 27), 'dept', dd.DepartmentID, dd.DepartmentName, dd.DepartmentName, { qty: Math.round(rnd(12, 110) * grow), unit: 'แผ่น', cat: pick(cats) }); }
         for (k = 0; k < ri(1, 3); k++) { var dc = pick(depts); add('cartridge', 'collect', y, m, ri(1, 27), 'dept', dc.DepartmentID, dc.DepartmentName, dc.DepartmentName, { qty: ri(6, 55), unit: 'ตลับ' }); }
-        if (m % 3 === 0) add('cartridge', 'revenue', y, m, 28, 'dept', 'admin', 'ผู้ดูแลระบบ', '', { qty: ri(80, 160), unit: 'ตลับ', amount: ri(2400, 6800), item: 'จำหน่ายตลับหมึก' });
-        if (y >= CY - 1) { add('kitchen', 'collect', y, m, ri(3, 25), 'dept', depts[1].DepartmentID, depts[1].DepartmentName, depts[1].DepartmentName, { qty: ri(2, 9), unit: 'ปี๊บ' }); add('kitchen', 'revenue', y, m, 26, 'dept', 'admin', 'ผู้ดูแลระบบ', '', { qty: 0, unit: 'ลิตร', amount: ri(2800, 4900), item: 'จำหน่ายน้ำมันใช้แล้ว' }); }
-        if (y === CY && m >= 6) { for (k = 0; k < ri(2, 5); k++) add('frytofly', 'collect', y, m, ri(1, 27), 'staff', String(5000000 + ri(10000, 99999)), 'เจ้าหน้าที่ (ตัวอย่าง)', '', { qty: ri(1, 4), unit: 'แกลลอน' }); if (m % 2 === 0) add('frytofly', 'revenue', y, m, 27, 'dept', 'admin', 'ผู้ดูแลระบบ', '', { qty: ri(80, 150), unit: 'ลิตร', amount: ri(2000, 3700), item: 'จำหน่ายน้ำมันใช้แล้ว' }); }
+        if (m % 3 === 0) sale('cartridge', y, m, 28, pick(['ร้าน BB.Toner', 'TJ โทนเนอร์', 'นางสาวพิริญาพร บัวลา', 'นายจันทร์เพ็ญ ทะเที่ยง']), ri(80, 160), 'ตลับ', ri(0, 6), ri(18, 34));
+        if (y >= CY - 1) { add('kitchen', 'collect', y, m, ri(3, 25), 'dept', depts[1].DepartmentID, depts[1].DepartmentName, depts[1].DepartmentName, { qty: ri(2, 9), unit: 'ปี๊บ' }); sale('kitchen', y, m, 26, 'บริษัท บีเอสจีเอฟ จำกัด', ri(100, 180), 'ลิตร', 0, 24.62); }
+        if (y === CY && m >= 6 && m % 2 === 0) sale('frytofly', y, m, 27, 'บริษัท บีเอสจีเอฟ จำกัด', ri(80, 150), 'ลิตร', 0, 24.62);
         if (m <= 3 || m >= 11) add('calendar', 'collect', y, m, ri(3, 25), pick(['staff', 'dept', 'public']), 'legacy', 'ผู้บริจาค', '', { qty: Math.round(rnd(3, 28) * 10) / 10, unit: 'กก.' });
-        for (k = 0; k < ri(1, 4); k++) { var sc = pick(shareCats), ds = pick(depts); add('share', 'collect', y, m, ri(1, 27), 'dept', ds.DepartmentID, ds.DepartmentName, ds.DepartmentName, { qty: ri(1, 12), unit: sc === 'กระดาษ/แบบฟอร์ม' ? 'รีม' : 'ชิ้น', amount: ri(300, 4200), cat: sc, item: sc }); }
-        if (y >= CY - 1) { add('em', 'collect', y, m, ri(2, 25), 'staff', 'legacy', 'ทีมงานสิ่งแวดล้อม', 'งานสิ่งแวดล้อม', { qty: ri(250, 700), qty2: ri(10, 30), unit: 'กก.' }); add('compost', 'collect', y, m, ri(2, 25), 'staff', 'legacy', 'ทีมงานสิ่งแวดล้อม', 'งานสิ่งแวดล้อม', { qty: ri(180, 600), unit: 'กก.' }); }
       }
     }
+    /* ---- ทอดไม่ทิ้ง: ผู้ร่วมโครงการ (รับแกลลอนเปล่า / ส่งคืน) ---- */
+    [['5011111', 'เสาวนีย์ มีสุข', 14, 12], ['5022222', 'นางสาวพิริญาพร บัวลา', 9, 8], ['5033333', 'เยาวรัตน์ ไชยวาน', 6, 4], ['5044444', 'ธีราลักษณ์ ฐิติวรารักษ์', 5, 3], ['5055555', 'นายสมศักดิ์ ใจดี', 4, 3], ['5066666', 'เพียงใจ หะวะนิช', 3, 2], ['5077777', 'คุณวิภา แสงทอง', 2, 2], ['5088888', 'ภูวนัย แก้วกันไถ', 2, 1], ['5099999', 'สกาวรัตน์ กรบงกชมาศ', 1, 1], ['5100000', 'กัลยา ทองดี', 3, 0]].forEach(function (x) {
+      var mo = Math.min(CM, 6 + ri(0, 4));
+      add('frytofly', 'issue', CY, mo, ri(1, 20), 'staff', x[0], x[1], '', { qty: x[2], unit: 'แกลลอน' });
+      if (x[3] > 0) { var a = Math.ceil(x[3] / 2); add('frytofly', 'collect', CY, Math.min(CM, mo + 1), ri(1, 20), 'staff', x[0], x[1], '', { qty: a, unit: 'แกลลอน' }); if (x[3] - a > 0) add('frytofly', 'collect', CY, Math.min(CM, mo + 2), ri(1, 20), 'staff', x[0], x[1], '', { qty: x[3] - a, unit: 'แกลลอน' }); }
+    });
+    /* ---- คลังแบ่งปัน ---- */
+    var shItems = [], shLedger = [], ln = 0, todayIso = now.toISOString().slice(0, 10);
+    [['หมึก HP 80A', 'หมึกพิมพ์/ตลับหมึก', 'กล่อง', 1, 5170, []], ['ลวดเย็บกระดาษ M8-5M', 'ลวดเย็บ/เสียบกระดาษ', 'กล่อง', 5, 112, [[2, 6]]], ['เทปใสแกน 3 นิ้ว', 'อื่นๆ', 'ม้วน', 10, 36.5, [[1, 6], [4, 2]]], ['ปากกาเคมี 2 หัว สีดำ', 'เครื่องเขียน', 'ด้าม', 6, 45, [[7, 4]]], ['ถังขยะมีฝาปิด 10 ลิตร', 'อื่นๆ', 'ถัง', 4, 320, [[14, 2], [3, 3]]], ['กระดาษ A4 70 แกรม', 'กระดาษ/แบบฟอร์ม', 'รีม', 18, 112, [[5, 10], [10, 5], [16, 4]]], ['หมึกเติม HP GT-52 สีแดง', 'หมึกพิมพ์/ตลับหมึก', 'ขวด', 3, 145, [[8, 2]]]].forEach(function (x, ii) {
+      var outs = x[5], total = x[3] + outs.reduce(function (a, o) { return a + o[1]; }, 0), id = 'SHI-DEMO' + (ii + 1);
+      shItems.push({ ItemID: id, Name: x[0], Category: x[1], Unit: x[2], Qty: x[3], UnitValue: x[4], Note: '', IsActive: 1, CheckedAt: t, UpdatedAt: t });
+      shLedger.push({ LogID: 'SL-S' + (++ln), Date: Core.addDays(todayIso, -60), ItemID: id, ItemName: x[0], Type: 'in', Qty: total, Unit: x[2], UnitValue: x[4], DeptName: pick(depts).DepartmentName, Ref: '', Note: 'รับเข้าจากข้อเสนอแบ่งปัน', By: 'งานสิ่งแวดล้อม', CreatedAt: t });
+      outs.forEach(function (o, oi) {
+        var dp = depts[(ii * 3 + oi * 5 + 2) % depts.length].DepartmentName, dd = Core.addDays(todayIso, -o[0] * 3), lid = 'SL-S' + (++ln);
+        shLedger.push({ LogID: lid, Date: dd, ItemID: id, ItemName: x[0], Type: 'out', Qty: o[1], Unit: x[2], UnitValue: x[4], DeptName: dp, Ref: '', Note: 'เบิกโดยผู้ดูแล', By: 'งานสิ่งแวดล้อม', CreatedAt: t });
+        add('share', 'collect', Number(dd.slice(0, 4)), Number(dd.slice(5, 7)), Number(dd.slice(8, 10)), 'dept', 'stock', dp, dp, { qty: o[1], unit: x[2], amount: o[1] * x[4], cat: x[1], item: x[0] }); recs[recs.length - 1].RecordID = 'SH-' + lid; recs[recs.length - 1].Source = 'stock';
+      });
+    });
+    db.replace('ShareItems', shItems); db.replace('ShareLedger', shLedger);
+    /* ---- รอบหมัก EM / ปุ๋ย ---- */
+    var batches = [], checks = [], usage = [], cn = 0;
+    function batch(id, pk, no, status, startOff, kg, cont, size, actual, harvOff, inputs) {
+      var isEM = pk === 'em', start = Core.addDays(todayIso, startOff), pct = isEM ? 60 : 40;
+      var b = { BatchID: id, ProjectKey: pk, BatchNo: no, Status: status, StartDate: start, InputKg: kg, Inputs: inputs || '', Containers: cont, ContainerSize: size, Location: isEM ? 'ลานหลังโรงครัว' : 'หลังลานจอดรถข้างเรือนปทุมยากร', Stage1Days: 7, Stage2Days: 15, ReadyDays: 45, CheckEvery: 7, YieldPercent: pct,
+        ExpectedYield: status === 'planned' ? 0 : (isEM ? cont * size * pct / 100 : kg * pct / 100), YieldUnit: isEM ? 'ลิตร' : 'กก.', ActualYield: actual || 0, HarvestDate: harvOff != null ? Core.addDays(todayIso, harvOff) : '', HarvestNote: actual ? 'เก็บเกี่ยวตามกำหนด' : '', Note: '', CreatedBy: 'งานสิ่งแวดล้อม', CreatedAt: t, UpdatedAt: t };
+      batches.push(b);
+      if (status === 'fermenting' || status === 'harvested') { var dd = start; add(pk, 'collect', Number(dd.slice(0, 4)), Number(dd.slice(5, 7)), Number(dd.slice(8, 10)), 'staff', 'batch', 'ทีมงานสิ่งแวดล้อม', 'งานสิ่งแวดล้อม', { qty: kg, qty2: cont, unit: 'กก.', item: 'รอบหมักที่ ' + no }); recs[recs.length - 1].RecordID = 'BATCH-' + id; recs[recs.length - 1].Source = 'batch'; }
+      if (status === 'fermenting' || status === 'harvested') for (var k = 1; k <= 6; k++) { var cd = Core.addDays(start, k * 7); if (cd > todayIso || (status === 'harvested' && cd > b.HarvestDate)) break; checks.push({ CheckID: 'CK-S' + (++cn), BatchID: id, CheckDate: cd, Reading: isEM ? Math.round((4.2 - k * 0.12) * 10) / 10 : 48 + ri(0, 14) - k * 2, ReadingType: isEM ? 'ph' : 'temp', Smell: k < 3 ? 'กลิ่นหอมหมัก' : 'กลิ่นเปรี้ยวอ่อน', Appearance: k < 3 ? 'มีเส้นใยขาว' : 'สีเข้ม เนื้อร่วน', Action: k === 2 ? (isEM ? 'เติมน้ำ' : 'กลับกอง') : '', Note: '', By: 'งานสิ่งแวดล้อม', CreatedAt: t }); }
+    }
+    batch('BT-DEMO-E1', 'em', 1, 'harvested', -110, 600, 30, 200, 3300, -62, 'ผักผลไม้ 600 กก. · กากน้ำตาล 60 กก.');
+    batch('BT-DEMO-E2', 'em', 2, 'fermenting', -32, 480, 20, 200, 0, null, 'เศษอาหาร 300 · ผักผลไม้ 150 · เนื้อสัตว์ 30 กก.');
+    batch('BT-DEMO-E3', 'em', 3, 'planned', 18, 0, 0, 200, 0, null);
+    batch('BT-DEMO-E4', 'em', 4, 'planned', 48, 0, 0, 200, 0, null);
+    batch('BT-DEMO-C1', 'compost', 1, 'harvested', -130, 2500, 4, 0, 1180, -82, 'ใบแห้ง 1500 · หญ้าสด 800 · กิ่ง 200 กก.');
+    batch('BT-DEMO-C2', 'compost', 2, 'fermenting', -52, 1800, 3, 0, 0, null, 'ใบแห้ง 1100 · หญ้าสด 600 · กิ่ง 100 กก.');
+    batch('BT-DEMO-C3', 'compost', 3, 'planned', 9, 0, 0, 0, 0, null);
+    usage.push({ UsageID: 'US-S1', BatchID: 'BT-DEMO-E1', UsageDate: Core.addDays(todayIso, -40), Qty: 150, Unit: 'ลิตร', Place: 'สวนหย่อมหน้าอาคาร', Purpose: 'รดต้นไม้/ดับกลิ่นท่อระบายน้ำ', Note: '', By: 'งานสิ่งแวดล้อม', CreatedAt: t }, { UsageID: 'US-S2', BatchID: 'BT-DEMO-C1', UsageDate: Core.addDays(todayIso, -50), Qty: 300, Unit: 'กก.', Place: 'แปลงปลูกต้นไม้ในโรงพยาบาล', Purpose: 'ปรับปรุงดิน', Note: '', By: 'งานสิ่งแวดล้อม', CreatedAt: t });
+    db.replace('Batches', batches); db.replace('BatchChecks', checks); db.replace('BatchUsage', usage); db.replace('Sales', sales);
     var pn = [['paperless', 'dept', 'D-DEMO05', 'ฝ่ายเทคโนโลยีสารสนเทศ', 'ฝ่ายเทคโนโลยีสารสนเทศ', 540, 'แผ่น', 58], ['frytofly', 'staff', '5611203', 'เจ้าหน้าที่ (ตัวอย่าง)', '', 3, 'แกลลอน', 0], ['calendar', 'public', 'M-DEMO1', 'ประชาชน (ตัวอย่าง)', '', 6.5, 'กก.', 0], ['cartridge', 'dept', 'D-DEMO07', 'ฝ่ายผู้ป่วยนอก', 'ฝ่ายผู้ป่วยนอก', 24, 'ตลับ', 0], ['nextgen', 'staff', '5498811', 'เจ้าหน้าที่ (ตัวอย่าง)', 'ฝ่ายการเงินและบัญชี', 260, 'แผ่น', 0]];
     pn.forEach(function (x, i) { add(x[0], 'collect', CY, CM, Math.min(2 + i, 28), x[1], x[2], x[3], x[4], { qty: x[5], unit: x[6], qty2: x[7], status: 'pending', cat: x[0] === 'nextgen' ? cats[1] : '' }); });
     db.replace('Records', recs);
 
     var tg = [];
     [['paperless', 1200], ['nextgen', 300], ['cartridge', 120], ['frytofly', 12], ['kitchen', 150], ['calendar', 12], ['share', 12], ['em', 500], ['compost', 400]].forEach(function (x) { for (var mm = 1; mm <= 12; mm++) tg.push({ TargetKey: x[0] + '|' + CY + '|' + mm, ProjectKey: x[0], Year: CY, Month: mm, Value: x[1], UpdatedBy: 'ระบบ', UpdatedAt: t }); });
-    db.replace('Targets', tg);
+    tg = tg.filter(function (x) { return x.ProjectKey !== 'frytofly' && x.ProjectKey !== 'kitchen'; });   // ตัวอย่างเป้ารายปี (Month 0 = ค่าเดียว ÷ 12)
+    [['frytofly', CY, 144], ['kitchen', CY, 1800], ['paperless', CY - 1, 9000], ['cartridge', CY - 1, 1200], ['nextgen', CY - 1, 2400]].forEach(function (x) { tg.push({ TargetKey: x[0] + '|' + x[1] + '|0', ProjectKey: x[0], Year: x[1], Month: 0, Value: x[2], UpdatedBy: 'ระบบ', UpdatedAt: t }); });    db.replace('Targets', tg);
 
     var salt = 'demo-admin-salt';
     db.replace('Admins', [{ Username: w.APP_CONFIG.DEMO_ADMIN.username, DisplayName: 'ผู้ดูแลระบบ (สาธิต)', PwHash: Core.hashSecret(w.APP_CONFIG.DEMO_ADMIN.password, salt), Salt: salt, Role: 'owner', IsActive: 1, CreatedAt: t, LastLoginAt: '' }]);
@@ -97,7 +142,8 @@
     ];
     var ids = []; db.replace('Initiatives', ini.map(function (x, i) { var id = 'PRJ-DEMO' + pad(i + 1); ids.push(id); return { InitiativeID: id, Name: x[0], Category: x[1], Department: x[2], Owner: '', StartDate: D(x[7], 1, 1), TargetDate: D(CY + 1, 12, 31), Status: x[3], Progress: x[4], Description: x[5], Stage: x[3] === 'done' ? 'เสร็จสมบูรณ์' : 'ดำเนินการ', LinkedKey: x[6], IsArchived: 0, SortOrder: i + 1, CreatedAt: t, UpdatedAt: t }; }));
     db.replace('InitiativeLogs', ini.map(function (x, i) { return { LogID: 'LOG-DEMO' + pad(i + 1), InitiativeID: ids[i], LogDate: D(CY, Math.max(1, CM - 1), 15), StatusText: x[5], Status: x[3], Progress: x[4], RecordedBy: 'งานสิ่งแวดล้อม', CreatedAt: t, IsDeleted: 0 }; }));
-    db.replace('Requests', [{ RequestID: 'RQ-DEMO0001', ProjectKey: 'em', Group: 'staff', RequesterRef: '5511223', Name: 'เจ้าหน้าที่ (ตัวอย่าง)', Org: '', Phone: '0811111111', Email: '', Qty: 5, Unit: 'ลิตร', Purpose: 'ดับกลิ่นห้องน้ำ', Place: 'อาคารสำนักงาน', WantedDate: '', Note: '', Status: 'pending', ConfirmedQty: 0, AdminNote: '', AdminBy: '', AdminAt: '', CreatedAt: t }, { RequestID: 'RQ-DEMO0002', ProjectKey: 'compost', Group: 'dept', RequesterRef: 'D-DEMO14', Name: 'หน่วยซ่อมบำรุง ฝ่ายอาคารฯ', Org: 'หน่วยซ่อมบำรุง ฝ่ายอาคารฯ', Phone: '0822222222', Email: '', Qty: 20, Unit: 'กก.', Purpose: 'ใส่ต้นไม้หน้าอาคาร', Place: '', WantedDate: '', Note: '', Status: 'received', ConfirmedQty: 20, AdminNote: 'รับแล้ว', AdminBy: 'งานสิ่งแวดล้อม', AdminAt: t, CreatedAt: t }]);
+    db.replace('Requests', [{ RequestID: 'RQ-DEMO0001', ProjectKey: 'em', Group: 'staff', RequesterRef: '5511223', Name: 'เจ้าหน้าที่ (ตัวอย่าง)', Org: '', Phone: '0811111111', Email: '', Qty: 5, Unit: 'ลิตร', Purpose: 'ดับกลิ่นห้องน้ำ', Place: 'อาคารสำนักงาน', WantedDate: '', Note: '', Status: 'pending', ConfirmedQty: 0, AdminNote: '', AdminBy: '', AdminAt: '', CreatedAt: t }, { RequestID: 'RQ-DEMO0002', ProjectKey: 'compost', Group: 'dept', RequesterRef: 'D-DEMO14', Name: 'หน่วยซ่อมบำรุง ฝ่ายอาคารฯ', Org: 'หน่วยซ่อมบำรุง ฝ่ายอาคารฯ', Phone: '0822222222', Email: '', Qty: 20, Unit: 'กก.', Purpose: 'ใส่ต้นไม้หน้าอาคาร', Place: '', WantedDate: '', Note: '', Status: 'received', ConfirmedQty: 20, BatchID: 'BT-DEMO-C1', AdminNote: 'รับแล้ว', AdminBy: 'งานสิ่งแวดล้อม', AdminAt: t, CreatedAt: t }]);
+    db.append('Requests', { RequestID: 'RQ-DEMO0003', ProjectKey: 'share', Group: 'dept', RequesterRef: 'D-DEMO07', Name: 'ฝ่ายผู้ป่วยนอก', Org: 'ฝ่ายผู้ป่วยนอก', Phone: '0833334444', Email: '', Qty: 2, Unit: 'รีม', Purpose: 'ใช้พิมพ์แบบฟอร์มผู้ป่วย', Place: 'ห้องตรวจ OPD', WantedDate: '', Note: '', Status: 'pending', ConfirmedQty: 0, AdminNote: '', AdminBy: '', AdminAt: '', CreatedAt: t, ItemID: 'SHI-DEMO6', BatchID: '' });
     db.replace('Inquiries', [{ InquiryID: 'Q-DEMO0001', CreatedAt: t, Name: 'คุณตัวอย่าง', Contact: 'demo@example.com', Topic: 'ทอดไม่ทิ้ง', Question: 'ต้องนำน้ำมันไปส่งที่จุดไหน และรับแกลลอนได้ที่ใด', Status: 'open', Reply: '', RepliedBy: '', RepliedAt: '' }]);
     db.replace('Audit', [{ Time: t, Actor: 'ระบบ', Action: 'seed', Target: 'demo', Detail: 'สร้างข้อมูลตัวอย่าง' }]);
     localStorage.setItem(PFX + 'seeded', '1');

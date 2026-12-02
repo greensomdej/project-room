@@ -73,10 +73,31 @@
         });
         s += '<text x="' + cx + '" y="' + (Hh - 10) + '" text-anchor="middle">' + U.esc(lb) + '</text></g>';
       });
-      if (o.target && o.target.some(function (v) { return v > 0; })) {
-        var pts = o.target.map(function (v, i) { return (pl + band * i + band / 2) + ',' + y(v); });
-        s += '<polyline class="tline" points="' + pts.join(' ') + '"/>' + o.target.map(function (v, i) { return '<circle class="tdot" cx="' + (pl + band * i + band / 2) + '" cy="' + y(v) + '" r="3.5"/>'; }).join('');
+      if (o.target && o.target.some(function (v) { return v > 0; })) {   // เส้นเป้าหมาย (ค่า null = ไม่มีเป้าในช่วงนั้น ตัดเส้น)
+        var seg = [], segs = [];
+        o.target.forEach(function (v, i) { if (v == null) { if (seg.length) segs.push(seg); seg = []; } else seg.push([pl + band * i + band / 2, y(v)]); }); if (seg.length) segs.push(seg);
+        segs.forEach(function (sg) { if (sg.length > 1) s += '<polyline class="tline" points="' + sg.map(function (q) { return q.join(','); }).join(' ') + '"/>'; sg.forEach(function (q) { s += '<circle class="tdot" cx="' + q[0] + '" cy="' + q[1] + '" r="3.5"/>'; }); });
       }
+      return s + '</svg>';
+    },
+    /** กราฟเส้น (เช่น สะสมเทียบเป้า) — series: {name,color,values[null=ไม่มี],dashed,dotted,width} */
+    lines: function (o) {
+      var W = 720, Hh = o.height || 260, pl = 50, pr = 16, pt = 16, pb = 30, n = o.labels.length, fmt = o.fmt || U.compact;
+      var all = []; o.series.forEach(function (se) { se.values.forEach(function (v) { if (v != null) all.push(v); }); });
+      var mx = niceMax(Math.max.apply(null, all.concat([0]))), iw = W - pl - pr, ih = Hh - pt - pb;
+      var x = function (i) { return pl + (n > 1 ? iw * i / (n - 1) : iw / 2); }, y = function (v) { return pt + ih - (v / mx) * ih; };
+      var s = '<svg class="chart" viewBox="0 0 ' + W + ' ' + Hh + '" role="img" aria-label="' + U.esc(o.label || 'กราฟเส้น') + '">';
+      for (var g = 0; g <= 4; g++) { var gv = mx * g / 4, gy = y(gv); s += '<line class="grid-l" x1="' + pl + '" x2="' + (W - pr) + '" y1="' + gy + '" y2="' + gy + '"/><text x="' + (pl - 8) + '" y="' + (gy + 4) + '" text-anchor="end">' + fmt(gv) + '</text>'; }
+      o.labels.forEach(function (lb, i) { s += '<text x="' + x(i) + '" y="' + (Hh - 10) + '" text-anchor="middle">' + U.esc(lb) + '</text>'; });
+      o.series.forEach(function (se) {
+        var seg = [], segs = []; se.values.forEach(function (v, i) { if (v == null) { if (seg.length) segs.push(seg); seg = []; } else seg.push([x(i), y(v)]); }); if (seg.length) segs.push(seg);
+        if (se.area && segs[0]) { var sg0 = segs[0]; s += '<polygon points="' + sg0.map(function (q) { return q.join(','); }).join(' ') + ' ' + sg0[sg0.length - 1][0] + ',' + y(0) + ' ' + sg0[0][0] + ',' + y(0) + '" fill="' + se.color + '" opacity=".12"/>'; }
+        segs.forEach(function (sg) { s += '<polyline fill="none" stroke="' + se.color + '" stroke-width="' + (se.width || 3) + '" stroke-linecap="round" stroke-linejoin="round"' + (se.dashed ? ' stroke-dasharray="7 5"' : se.dotted ? ' stroke-dasharray="2 6"' : '') + ' points="' + sg.map(function (q) { return q.join(','); }).join(' ') + '"/>'; });
+      });
+      o.labels.forEach(function (lb, i) {
+        var tip = [lb].concat(o.series.filter(function (se) { return se.values[i] != null; }).map(function (se) { return se.name + ': ' + U.auto(se.values[i]) + (o.unit ? ' ' + o.unit : ''); })).join('\n');
+        s += '<g class="col" data-tip="' + U.esc(tip) + '"><rect x="' + (x(i) - iw / n / 2) + '" y="' + pt + '" width="' + (iw / n) + '" height="' + ih + '" fill="transparent"/>' + o.series.map(function (se) { return se.values[i] != null && !se.dotted ? '<circle cx="' + x(i) + '" cy="' + y(se.values[i]) + '" r="3.5" fill="' + se.color + '"/>' : ''; }).join('') + '</g>';
+      });
       return s + '</svg>';
     },
     donut: function (items, center) {
