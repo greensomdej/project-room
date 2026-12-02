@@ -1,0 +1,123 @@
+/* หน้าสรุปผู้บริหาร: สไลด์สัดส่วน 16:9 สำหรับฉายในที่ประชุม / พิมพ์เป็น PDF
+   โครงการที่แสดงเลือกโดยผู้ดูแลระบบ (Settings: ExecProjects) · ตัวเลขดึงจากข้อมูลที่อนุมัติแล้วแบบสด */
+(function (w) {
+  'use strict';
+  var esc = U.esc, nf = U.n, auto = U.auto;
+  var Exec = { i: 0 };
+
+  function selected(H) {
+    var keys = String(H.sett().ExecProjects || '').split(',').filter(Boolean), all = H.P();
+    var list = keys.length ? all.filter(function (p) { return keys.indexOf(p.ProjectKey) >= 0; }) : all;
+    return list.length ? list : all;
+  }
+  function tile(ico, color, label, value, unit) {
+    return '<div class="ex-kpi" style="--c:' + color + '"><div class="ex-ico">' + ico + '</div><div class="ex-v">' + esc(value) + (unit ? '<small>' + esc(unit) + '</small>' : '') + '</div><div class="ex-l">' + esc(label) + '</div></div>';
+  }
+  function head(title, sub, color, emoji) {
+    return '<header class="ex-head" style="--c:' + (color || '#0f766e') + '"><div class="ex-em">' + esc(emoji || '🌿') + '</div><div><h2>' + esc(title) + '</h2>' + (sub ? '<p>' + esc(sub) + '</p>' : '') + '</div></header>';
+  }
+
+  /** ไฮไลต์เฉพาะประเภทโครงการ — คืน [[ไอคอน, ป้าย, ค่า, หน่วย]] */
+  function highlights(H, p, t, s) {
+    var S = H.S, key = p.ProjectKey, set = H.sett(), out = [], rg = H.range();
+    var c = U.co2(t.co2); if (t.co2 > 0) out.push(['🌍', 'ก๊าซเรือนกระจกที่ลดได้', c.t, c.u]);
+    out.push(['📝', 'จำนวนรายการที่บันทึก', nf(t.n), 'รายการ']);
+    var bd = S.boot.boards && S.boot.boards[key];
+    if (bd) { out.push(['👥', 'ผู้ร่วมโครงการ', nf(bd.totals.participants), 'คน']); out.push(['🏅', 'สมาชิกระดับทอง/เงิน', nf(bd.counts.gold + bd.counts.silver), 'คน']); }
+    if (['cartridge', 'oil', 'kitchen'].indexOf(p.Metric) >= 0) {
+      var sl = (S.boot.sales || []).filter(function (x) { return x.ProjectKey === key && Number(x.Qty) > 0; }), amt = sl.reduce(function (a, x) { return a + Number(x.Amount); }, 0), sold = sl.reduce(function (a, x) { return a + Number(x.Qty); }, 0);
+      out.push(['🚚', 'จำหน่าย/ส่งแล้วสะสม', nf(sold), sl[0] ? sl[0].Unit : '']); out.push(['💰', 'รายได้สะสม', nf(amt), 'บาท']);
+    }
+    if (p.Metric === 'share' && S.boot.share) { var tt = S.boot.share.totals; out.push(['📦', 'ของคงเหลือในคลัง', nf(tt.itemsInStock), 'รายการ']); out.push(['🤝', 'มูลค่าที่แบ่งปันแล้ว', nf(tt.outValue), 'บาท']); }
+    if (p.Metric === 'food' || p.Metric === 'leaf') {
+      var bs = (S.boot.batches || []).filter(function (b) { return b.ProjectKey === key; }), u = p.Metric === 'food' ? 'ลิตร' : 'กก.';
+      out.push(['🔄', 'รอบที่กำลังหมัก', nf(bs.filter(function (b) { return b.Status === 'fermenting'; }).length), 'รอบ']);
+      out.push(['🏭', 'ผลผลิตสะสม', nf(bs.reduce(function (a, b) { return a + (b.Status === 'harvested' ? Number(b.ActualYield) : 0); }, 0), 0), u]);
+      out.push(['📦', 'คงเหลือพร้อมให้ขอรับ', nf(bs.reduce(function (a, b) { return a + b.Stock.remaining; }, 0), 0), u]);
+    }
+    if (p.Mode === 'monthly') {
+      var ds = {}; (S.boot.deptMonthly || []).forEach(function (d) { var ym = d.Year * 100 + d.Month; if (d.ProjectKey === key && ym >= rg.from && ym <= rg.to && d.Qty > 0) ds[d.Dept] = (ds[d.Dept] || 0) + d.Qty; });
+      var names = Object.keys(ds).sort(function (a, b) { return ds[b] - ds[a]; });
+      out.push(['🏥', 'หน่วยงานที่ร่วมโครงการ', nf(names.length), 'หน่วย']); if (names[0]) out.push(['🥇', 'สูงสุด: ' + names[0], nf(ds[names[0]]), H.unitOf(p)]);
+    }
+    return out.slice(0, 6);
+  }
+
+  function coverSlide(H, set, period) {
+    return '<section class="slide ex-cover"><div class="ex-cover-in"><span class="ex-badge">🌿 ' + esc(set.HospitalName) + '</span><h1>' + esc(set.ExecTitle || 'สรุปผลการดำเนินงานด้านสิ่งแวดล้อม') + '</h1><p class="ex-sub">' + esc(period) + '</p><p class="ex-by">' + esc(set.OwnerUnit) + '</p><p class="ex-date">ข้อมูล ณ วันที่ ' + U.dateTH(H.nowBkk().iso) + '</p></div></section>';
+  }
+  function overviewSlide(H, set, list, s, months, period) {
+    var tot = s.total, c = U.co2(tot.co2), trees = tot.co2 / (set.Co2AbsorbedPerTreeKgYear || 20), cart = list.filter(function (p) { return p.Metric === 'cartridge'; }).reduce(function (a, p) { return a + s.byProject[p.ProjectKey].q; }, 0);
+    var tiles = [['🌍', '#10b981', 'ก๊าซเรือนกระจกที่ลดได้', c.t, c.u, tot.co2], ['🌳', '#65a30d', 'เทียบเท่าต้นไม้ดูดซับ', nf(trees, 0), 'ต้น/ปี', trees], ['📄', '#2563eb', 'กระดาษที่ลดได้', nf(tot.sheets), 'แผ่น', tot.sheets], ['🛢️', '#d97706', 'น้ำมันใช้แล้วที่ส่งต่อ', nf(tot.liters), 'ลิตร', tot.liters], ['🖨️', '#7c3aed', 'ตลับหมึกที่รวบรวม', nf(cart), 'ตลับ', cart], ['💰', '#0891b2', 'มูลค่าที่เกิดขึ้น/ประหยัดได้', nf(tot.baht + tot.saved), 'บาท', tot.baht + tot.saved]]
+      .filter(function (x) { return x[5] > 0; }).slice(0, 6);
+    var withCo2 = list.filter(function (p) { return s.byProject[p.ProjectKey].co2 > 0; });
+    var chart = Charts.bars({ labels: months.map(function (x) { return U.MSHORT[x.m - 1]; }), stacked: true, unit: 'kgCO₂e', height: 250, label: 'ก๊าซเรือนกระจกรายเดือน', series: withCo2.map(function (p) { return { name: p.Label, color: p.Color, values: months.map(function (x) { var b = s.byMonth[x.y + '-' + x.m]; return b && b.byProject[p.ProjectKey] ? b.byProject[p.ProjectKey].co2 : 0; }) }; }) });
+    var donut = Charts.donut(withCo2.map(function (p) { return { label: p.Label, value: s.byProject[p.ProjectKey].co2, color: p.Color }; }), { big: c.t, small: c.u });
+    return '<section class="slide ex-pg">' + head('ภาพรวมผลการดำเนินงาน', period + ' · ' + list.length + ' โครงการ', '#0f766e', '📊') + '<div class="ex-kpis">' + tiles.map(function (x) { return tile(x[0], x[1], x[2], x[3], x[4]); }).join('') + '</div>' +
+      '<div class="ex-row"><div class="ex-card ex-grow"><h3>ก๊าซเรือนกระจกที่ลดได้รายเดือน (kgCO₂e)</h3><div class="ex-chart">' + chart + '</div></div><div class="ex-card ex-side"><h3>สัดส่วนตามโครงการ</h3><div class="ex-donut">' + donut + '</div><div class="ex-legend">' + withCo2.map(function (p) { return '<span><i style="background:' + p.Color + '"></i>' + esc(p.Label) + ' ' + (tot.co2 > 0 ? nf(s.byProject[p.ProjectKey].co2 / tot.co2 * 100, 0) + '%' : '') + '</span>'; }).join('') + '</div></div></div></section>';
+  }
+  function projectSlide(H, set, p, s, months, period) {
+    var key = p.ProjectKey, t = s.byProject[key], u = H.unitOf(p), kf = H.keyFigure(p, t), tgt = months.map(function (x) { return H.targetOf(key, [x]); }), tgtSum = tgt.reduce(function (a, b) { return a + b; }, 0);
+    var chart = Charts.bars({ labels: months.map(function (x) { return U.MSHORT[x.m - 1]; }), unit: u, targetUnit: u, height: 250, label: 'ผลรายเดือน', series: [{ name: p.Label, color: p.Color, values: months.map(function (x) { var b = s.byMonth[x.y + '-' + x.m]; return b && b.byProject[key] ? b.byProject[key].q : 0; }) }], target: tgt });
+    var hl = highlights(H, p, t, s), pct = tgtSum > 0 ? Math.min(1, t.q / tgtSum) : null;
+    return '<section class="slide ex-pg">' + head(p.Label, p.Tagline, p.Color, p.Emoji) +
+      '<div class="ex-row ex-top"><div class="ex-card ex-big" style="--c:' + p.Color + '"><div class="ex-l">' + esc(period) + '</div><div class="ex-v">' + nf(t.q, t.q < 100 && t.q % 1 ? 1 : 0) + '<small>' + esc(u) + '</small></div>' + (kf.sub ? '<div class="ex-l">' + esc(kf.sub.replace(/<[^>]+>/g, '')) + '</div>' : '') + (pct != null ? '<div class="ex-ring">' + Charts.ring(pct, p.Color, 120) + '<div><b>' + nf((t.q / tgtSum) * 100, 0) + '%</b> ของเป้า<br><span>เป้า ' + nf(tgtSum) + ' ' + esc(u) + '</span></div></div>' : '<div class="ex-l" style="margin-top:.6cqw">ยังไม่ได้ตั้งเป้าหมายในช่วงนี้</div>') + '</div>' +
+      '<div class="ex-card ex-grow"><h3>ผลรายเดือน' + (tgtSum > 0 ? ' เทียบเป้าหมาย (เส้นประ)' : '') + ' · ' + esc(u) + '</h3><div class="ex-chart">' + chart + '</div></div></div>' +
+      '<div class="ex-kpis ex-hl">' + hl.map(function (x) { return tile(x[0], p.Color, x[1], x[2], x[3]); }).join('') + '</div></section>';
+  }
+  function goalsSlide(H, set, list, s, months, period) {
+    var gs = list.map(function (p) { return { p: p, g: H.goalStats(p, months, s) }; }).filter(function (x) { return x.g; }); if (!gs.length) return '';
+    var n = { good: 0, near: 0, behind: 0 }; gs.forEach(function (x) { n[x.g.status === 'achieved' || x.g.status === 'ontrack' ? 'good' : x.g.status === 'near' ? 'near' : 'behind']++; });
+    return '<section class="slide ex-pg">' + head('ความคืบหน้าเทียบเป้าหมาย', period + ' · ตามแผน/ถึงเป้า ' + n.good + ' · ใกล้เคียง ' + n.near + ' · ล่าช้า ' + n.behind, '#2563eb', '🎯') +
+      '<div class="ex-card"><table class="ex-tbl"><thead><tr><th>โครงการ</th><th class="r">ผลจริงสะสม</th><th class="r">เป้าหมาย</th><th style="width:26%">บรรลุเป้า</th><th class="r">คาดสิ้นช่วง</th><th>สถานะ</th></tr></thead><tbody>' + gs.map(function (x) {
+        var p = x.p, g = x.g, st = H.GOAL_ST[g.status], u = H.unitOf(p);
+        return '<tr><td>' + esc(p.Emoji + ' ' + p.Label) + '</td><td class="r num">' + auto(g.actual) + ' <small>' + esc(u) + '</small></td><td class="r num">' + auto(g.target) + '</td><td><div class="bar" style="--c:' + p.Color + '"><i style="width:' + Math.min(100, g.pct * 100) + '%"></i></div><small>' + nf(g.pct * 100, 1) + '%</small></td><td class="r num">' + auto(g.forecast) + ' <small>(' + nf(g.forecastPct * 100) + '%)</small></td><td><span class="chip ' + st[1] + '">' + st[0].replace(' 🎉', '') + '</span></td></tr>';
+      }).join('') + '</tbody></table></div><p class="ex-note">คาดการณ์สิ้นช่วง = ผลจริง + อัตราเฉลี่ยรายเดือนที่ผ่านมา × เดือนที่เหลือ</p></section>';
+  }
+  function closingSlide(H, set) {
+    var url = location.origin + location.pathname + (w.API && w.API.demo && /[?&]demo=1/.test(location.search) ? '?demo=1' : ''), qr = '';
+    try { qr = QR.svg(url, { scale: 4 }); } catch (e) { /* */ }
+    return '<section class="slide ex-cover ex-end"><div class="ex-cover-in"><h1>ขอบคุณ</h1><p class="ex-sub">ติดตามผลแบบเรียลไทม์และร่วมบันทึกข้อมูลได้ที่เว็บไซต์</p><div class="ex-qr">' + qr + '</div><p class="ex-url">' + esc(url) + '</p><p class="ex-by">' + esc(set.OwnerUnit) + (set.ContactPhone ? ' · โทร ' + esc(set.ContactPhone) : '') + (set.ContactEmail ? ' · ' + esc(set.ContactEmail) : '') + '</p><p class="ex-note" style="color:rgba(255,255,255,.75)">ตัวเลขก๊าซเรือนกระจกคำนวณจากรายการที่ผู้ดูแลระบบอนุมัติแล้ว × ค่าแปลงที่กำหนดในระบบ (ค่าตั้งต้นจากระบบเดิม ควรตรวจกับ อบก./TGO ก่อนรายงานภายนอก)</p></div></section>';
+  }
+
+  Exec.view = function (H) {
+    var set = H.sett(), list = selected(H), period = H.periodLabel(), months = H.monthsOfRange(), s = Core.summarize(H.S.boot.agg, list, set, H.range());
+    var slides = [coverSlide(H, set, period), overviewSlide(H, set, list, s, months, period)].concat(list.map(function (p) { return projectSlide(H, set, p, s, months, period); }), [goalsSlide(H, set, list, s, months, period), closingSlide(H, set)]).filter(Boolean);
+    Exec.n = slides.length; if (Exec.i >= slides.length) Exec.i = 0;
+    slides = slides.map(function (h, i) { return h.replace('<section class="slide', '<section data-i="' + i + '" class="slide' + (i === Exec.i ? ' on' : '')).replace(/<\/section>$/, '<footer class="ex-foot"><span>' + esc(set.HospitalName) + '</span><span>' + (i + 1) + ' / ' + slides.length + '</span></footer></section>'); });
+    return '<section class="exec"><div class="exec-bar no-print"><div class="exec-nav"><button class="btn sm" id="ex-prev" aria-label="สไลด์ก่อนหน้า">◀</button><b id="ex-count"></b><button class="btn sm" id="ex-next" aria-label="สไลด์ถัดไป">▶</button></div>' + H.periodBar().replace('class="toolbar no-print"', 'class="exec-per"') +
+      '<span class="grow"></span><span class="small muted ex-hint">ใช้ ← → เลื่อนสไลด์ · F เต็มจอ</span><button class="btn sm" id="ex-full">⛶ เต็มจอ</button><button class="btn sm primary" id="ex-print">🖨️ พิมพ์ / บันทึก PDF</button></div>' +
+      '<div class="deck-wrap" id="deck-wrap"><div class="deck" id="deck">' + slides.join('') + '</div></div><div class="exec-dots no-print" id="ex-dots">' + slides.map(function (_, i) { return '<button data-go="' + i + '" aria-label="ไปสไลด์ ' + (i + 1) + '"></button>'; }).join('') + '</div></section>';
+  };
+
+  function show(root, i) {
+    Exec.i = Math.max(0, Math.min(Exec.n - 1, i));
+    U.$$('.slide', root).forEach(function (el) { el.classList.toggle('on', Number(el.dataset.i) === Exec.i); });
+    U.$$('#ex-dots button', root).forEach(function (b, k) { b.classList.toggle('on', k === Exec.i); });
+    var c = U.$('#ex-count', root); if (c) c.textContent = (Exec.i + 1) + ' / ' + Exec.n;
+  }
+  Exec.bind = function (root) {
+    show(root, Exec.i);
+    root.addEventListener('click', function (e) {
+      if (e.target.closest('#ex-prev')) show(root, Exec.i - 1); else if (e.target.closest('#ex-next')) show(root, Exec.i + 1);
+      else if (e.target.closest('#ex-print')) window.print();
+      else if (e.target.closest('#ex-full')) toggleFull(root);
+      else { var g = e.target.closest('[data-go]'); if (g) show(root, Number(g.dataset.go)); else if (e.target.closest('.slide') && document.fullscreenElement) show(root, Exec.i + 1); }
+    });
+    var x0 = null; root.addEventListener('touchstart', function (e) { x0 = e.touches[0].clientX; }, { passive: true });
+    root.addEventListener('touchend', function (e) { if (x0 == null) return; var dx = e.changedTouches[0].clientX - x0; if (Math.abs(dx) > 50) show(root, Exec.i + (dx < 0 ? 1 : -1)); x0 = null; }, { passive: true });
+    Exec.root = root;
+  };
+  function toggleFull(root) {
+    var el = U.$('#deck-wrap', root); if (!el) return;
+    if (document.fullscreenElement) document.exitFullscreen(); else if (el.requestFullscreen) el.requestFullscreen().catch(function () { U.toast('เบราว์เซอร์ไม่อนุญาตให้เต็มจอ', 'err'); });
+  }
+  document.addEventListener('keydown', function (e) {
+    if (location.hash.indexOf('#/exec') !== 0 || !Exec.root || !document.body.contains(Exec.root) || /INPUT|SELECT|TEXTAREA/.test((e.target.tagName || ''))) return;
+    if (e.key === 'ArrowRight' || e.key === 'PageDown' || e.key === ' ') { e.preventDefault(); show(Exec.root, Exec.i + 1); }
+    else if (e.key === 'ArrowLeft' || e.key === 'PageUp') { e.preventDefault(); show(Exec.root, Exec.i - 1); }
+    else if (e.key === 'Home') show(Exec.root, 0); else if (e.key === 'End') show(Exec.root, Exec.n - 1);
+    else if (e.key === 'f' || e.key === 'F') toggleFull(Exec.root);
+  });
+  w.Exec = Exec;
+})(window);

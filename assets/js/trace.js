@@ -122,7 +122,7 @@
     return {
       title: o.title, value: auto(v) + ' ' + o.unit,
       steps: ['ช่วงเวลา: ' + esc(o.period || '-') + ' · ' + COMMON].concat(o.steps || []),
-      table: rows.length ? Trace.table(['โครงการ', 'รายการ'].concat(o.cols.map(function (c) { return c[0]; })), rows, ['รวม', nf(o.bucket.total.n)].concat(sums.map(function (x) { return auto(x); }))) : '<p class="muted">ยังไม่มีรายการที่อนุมัติในช่วงนี้</p>',
+      table: (rows.length ? Trace.table(['โครงการ', 'รายการ'].concat(o.cols.map(function (c) { return c[0]; })), rows, ['รวม', nf(o.bucket.total.n)].concat(sums.map(function (x) { return auto(x); }))) : '<p class="muted">ยังไม่มีรายการที่อนุมัติในช่วงนี้</p>') + (o.extra || ''),
       notes: o.notes || []
     };
   };

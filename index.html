@@ -1,4 +1,4 @@
-﻿<!DOCTYPE html>
+<!DOCTYPE html>
 <html lang="th" data-theme="light">
 <head>
   <meta charset="utf-8">
@@ -10,7 +10,7 @@
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
   <link href="https://fonts.googleapis.com/css2?family=Noto+Sans+Thai:wght@400;500;600&family=Prompt:wght@500;600;700&display=swap" rel="stylesheet">
-  <link rel="stylesheet" href="assets/css/styles.css?v=20261204">
+  <link rel="stylesheet" href="assets/css/styles.css?v=20261205">
 </head>
 <body>
   <a class="sr" href="#view">ข้ามไปยังเนื้อหา</a>
@@ -32,15 +32,15 @@
   <footer class="footer">
     <div class="container cols">
       <div><h4 id="ft-name">โรงพยาบาลสมเด็จพระบรมราชเทวี ณ ศรีราชา</h4><p id="ft-unit"></p><p class="small">ตัวเลขก๊าซเรือนกระจกคำนวณจากข้อมูลที่ผู้ดูแลระบบอนุมัติแล้ว × ค่าแปลงที่กำหนดในระบบ</p></div>
-      <div><h4>เมนู</h4><p><a href="#/report">รายงานสรุป</a><br><a href="#/initiatives">ติดตามโครงการหลัก</a><br><a href="#/submit">บันทึกข้อมูล</a><br><a href="#/request">ขอรับน้ำยา EM / ปุ๋ยหมัก</a><br><a href="#/join">สมัครเข้าร่วม</a></p></div>
+      <div><h4>เมนู</h4><p><a href="#/report">รายงานสรุป</a><br><a href="#/exec">สรุปผู้บริหาร (สไลด์)</a><br><a href="#/initiatives">ติดตามโครงการหลัก</a><br><a href="#/submit">บันทึกข้อมูล</a><br><a href="#/request">ขอรับน้ำยา EM / ปุ๋ยหมัก</a><br><a href="#/join">สมัครเข้าร่วม</a></p></div>
       <div><h4>ข้อมูล</h4><p><a href="#/privacy">การคุ้มครองข้อมูลส่วนบุคคล</a><br><a href="#/contact">ติดต่อผู้ดูแลระบบ</a><br><a href="#/admin">สำหรับผู้ดูแลระบบ</a></p></div>
     </div>
   </footer>
   <div class="toasts" id="toasts" aria-live="polite"></div>
   <div class="tooltip" id="tip" role="tooltip"></div>
 
-  <script src="assets/js/config.js?v=20261204"></script>
-  <script src="apps-script/Core.js?v=20261204"></script>
+  <script src="assets/js/config.js?v=20261205"></script>
+  <script src="apps-script/Core.js?v=20261205"></script>
   <script>
     if (!window.Core || !Core.targetSum || !Core.maskName) {
       document.addEventListener('DOMContentLoaded', function () {
@@ -48,11 +48,13 @@
       });
       window.__coreStale = true;
     }
-  </script>  <script src="assets/js/utils.js?v=20261204"></script>
-  <script src="assets/js/trace.js?v=20261204"></script>
-  <script src="assets/js/api.js?v=20261204"></script>
-  <script src="assets/js/demo.js?v=20261204"></script>
-  <script src="assets/js/admin.js?v=20261204"></script>
-  <script src="assets/js/app.js?v=20261204"></script>
+  </script>  <script src="assets/js/utils.js?v=20261205"></script>
+  <script src="assets/js/qr.js?v=20261205"></script>
+  <script src="assets/js/trace.js?v=20261205"></script>
+  <script src="assets/js/api.js?v=20261205"></script>
+  <script src="assets/js/demo.js?v=20261205"></script>
+  <script src="assets/js/admin.js?v=20261205"></script>
+  <script src="assets/js/exec.js?v=20261205"></script>
+  <script src="assets/js/app.js?v=20261205"></script>
 </body>
 </html>

@@ -1,7 +1,7 @@
 /* เซิร์ฟเวอร์จำลอง (โหมดสาธิต) — เก็บข้อมูลใน localStorage ของเบราว์เซอร์ ใช้ Core.js ตัวเดียวกับของจริง */
 (function (w) {
   'use strict';
-  var VER = 'v7', PFX = 'envdemo.' + VER + '.';
+  var VER = 'v8', PFX = 'envdemo.' + VER + '.';
 
   function LocalDb() { this.mem = {}; }
   LocalDb.prototype.load = function (t) {
@@ -38,6 +38,7 @@
     var t = Core.stamp(env), now = new Date(Date.now() + 7 * 3600e3), CY = now.getUTCFullYear(), CM = now.getUTCMonth() + 1;
     var pad = function (n) { return (n < 10 ? '0' : '') + n; }, n = 0;
     var P = Core.DEFAULT_PROJECTS.map(function (p, i) { var o = Object.assign({ Co2PerUnit: 0, Categories: '', AutoApprove: '', SortOrder: i + 1, UpdatedAt: t, UpdatedBy: 'ระบบ' }, p); return o; });
+    P.forEach(function (p) { if (p.Metric === 'food' || p.Metric === 'leaf') { p.LogPinSalt = 'demo-log-salt'; p.LogPinHash = Core.hashSecret('135790', 'demo-log-salt'); } });   // PIN บันทึกการหมักตัวอย่าง: 135790
     db.replace('Projects', P);
     db.replace('Settings', Core.DEFAULT_SETTINGS.map(function (d) { return { Key: d.Key, Value: d.Value, Label: d.Label, Unit: d.Unit || '', Group: d.Group, Note: d.Note || '' }; }));
     var DN = ['ฝ่ายบริหารงานทั่วไป', 'ฝ่ายโภชนาการ', 'ฝ่ายการเงินและบัญชี', 'ฝ่ายทรัพยากรบุคคล', 'ฝ่ายเทคโนโลยีสารสนเทศ', 'ฝ่ายการพยาบาล', 'ฝ่ายผู้ป่วยนอก', 'ฝ่ายยาและเวชภัณฑ์', 'ฝ่ายรังสีวิทยา', 'ฝ่ายเวชศาสตร์ชันสูตร',
@@ -98,7 +99,7 @@
         ExpectedYield: status === 'planned' ? 0 : (isEM ? cont * size * pct / 100 : kg * pct / 100), YieldUnit: isEM ? 'ลิตร' : 'กก.', ActualYield: actual || 0, HarvestDate: harvOff != null ? Core.addDays(todayIso, harvOff) : '', HarvestNote: actual ? 'เก็บเกี่ยวตามกำหนด' : '', Note: '', CreatedBy: 'งานสิ่งแวดล้อม', CreatedAt: t, UpdatedAt: t };
       batches.push(b);
       if (status === 'fermenting' || status === 'harvested') { var dd = start; add(pk, 'collect', Number(dd.slice(0, 4)), Number(dd.slice(5, 7)), Number(dd.slice(8, 10)), 'staff', 'batch', 'ทีมงานสิ่งแวดล้อม', 'งานสิ่งแวดล้อม', { qty: kg, qty2: cont, unit: 'กก.', item: 'รอบหมักที่ ' + no }); recs[recs.length - 1].RecordID = 'BATCH-' + id; recs[recs.length - 1].Source = 'batch'; }
-      if (status === 'fermenting' || status === 'harvested') for (var k = 1; k <= 6; k++) { var cd = Core.addDays(start, k * 7); if (cd > todayIso || (status === 'harvested' && cd > b.HarvestDate)) break; checks.push({ CheckID: 'CK-S' + (++cn), BatchID: id, CheckDate: cd, Reading: isEM ? Math.round((4.2 - k * 0.12) * 10) / 10 : 48 + ri(0, 14) - k * 2, ReadingType: isEM ? 'ph' : 'temp', Smell: k < 3 ? 'กลิ่นหอมหมัก' : 'กลิ่นเปรี้ยวอ่อน', Appearance: k < 3 ? 'มีเส้นใยขาว' : 'สีเข้ม เนื้อร่วน', Action: k === 2 ? (isEM ? 'เติมน้ำ' : 'กลับกอง') : '', Note: '', By: 'งานสิ่งแวดล้อม', CreatedAt: t }); }
+      if (status === 'fermenting' || status === 'harvested') for (var k = 1; k <= 6; k++) { var cd = Core.addDays(start, k * 7); if (cd > todayIso || (status === 'harvested' && cd > b.HarvestDate)) break; checks.push({ CheckID: 'CK-S' + (++cn), BatchID: id, CheckDate: cd, Reading: isEM ? Math.round((4.2 - k * 0.12) * 10) / 10 : 48 + ri(0, 14) - k * 2, ReadingType: isEM ? 'ph' : 'temp', Smell: k < 3 ? 'กลิ่นหอมหมัก' : 'กลิ่นเปรี้ยวอ่อน', Appearance: k < 3 ? 'มีเส้นใยขาว' : 'สีเข้ม เนื้อร่วน', Action: k === 2 ? (isEM ? 'เติมน้ำ' : 'กลับกอง') : '', Note: '', By: 'งานสิ่งแวดล้อม', CreatedAt: t, Temp: isEM ? '' : 46 + ri(0, 14) - k * 2, Moisture: isEM ? '' : (k < 4 ? 'เหมาะสม' : 'ค่อนข้างแห้ง'), Source: 'admin' }); }
     }
     batch('BT-DEMO-E1', 'em', 1, 'harvested', -110, 600, 30, 200, 3300, -62, 'ผักผลไม้ 600 กก. · กากน้ำตาล 60 กก.');
     batch('BT-DEMO-E2', 'em', 2, 'fermenting', -32, 480, 20, 200, 0, null, 'เศษอาหาร 300 · ผักผลไม้ 150 · เนื้อสัตว์ 30 กก.');
@@ -150,7 +151,7 @@
   }
 
   w.DemoServer = {
-    PIN_DEMO: '246810',
+    PIN_DEMO: '246810', LOG_PIN_DEMO: '135790',
     reset: function () { Object.keys(localStorage).filter(function (k) { return k.indexOf('envdemo.') === 0; }).forEach(function (k) { localStorage.removeItem(k); }); db.mem = {}; },
     call: function (action, payload, token) {
       try { if (!localStorage.getItem(PFX + 'seeded')) seed(); } catch (e) { return Promise.resolve({ ok: false, error: 'เบราว์เซอร์ไม่อนุญาตให้เก็บข้อมูลสาธิต' }); }
