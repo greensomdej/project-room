@@ -1,0 +1,48 @@
+<!DOCTYPE html>
+<html lang="th" data-theme="light">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <title>ระบบติดตามโครงการสิ่งแวดล้อม</title>
+  <meta name="description" content="ระบบติดตามโครงการสิ่งแวดล้อมและก๊าซเรือนกระจก โรงพยาบาลสมเด็จพระบรมราชเทวี ณ ศรีราชา">
+  <meta name="theme-color" content="#0f766e">
+  <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'%3E%3Crect width='100' height='100' rx='24' fill='%230f766e'/%3E%3Ctext x='50' y='68' font-size='56' text-anchor='middle'%3E%F0%9F%8C%BF%3C/text%3E%3C/svg%3E">
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Noto+Sans+Thai:wght@400;500;600&family=Prompt:wght@500;600;700&display=swap" rel="stylesheet">
+  <link rel="stylesheet" href="assets/css/styles.css">
+</head>
+<body>
+  <a class="sr" href="#view">ข้ามไปยังเนื้อหา</a>
+  <div class="demo-bar" id="demo-bar" hidden>🧪 โหมดสาธิต — ข้อมูลตัวอย่างอยู่ในเบราว์เซอร์เครื่องนี้ ยังไม่ได้เชื่อมต่อ Google Apps Script · <a id="demo-reset">ล้างข้อมูลสาธิต</a></div>
+  <header class="site-header">
+    <div class="container">
+      <a class="brand" href="#/" aria-label="หน้าแรก">
+        <span class="brand-mark"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="#fff" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M11 20A7 7 0 0 1 9.8 6.1C15.5 5 17 4.48 19 2c1 2 2 4.18 2 8 0 5.5-4.78 10-10 10Z"/><path d="M2 21c0-3 1.85-5.36 5.08-6C9.5 14.52 12 13 13 12"/></svg></span>
+        <span><span id="brand-name">ระบบติดตามโครงการสิ่งแวดล้อม</span><small id="brand-sub">โรงพยาบาลสมเด็จพระบรมราชเทวี ณ ศรีราชา</small></span>
+      </a>
+      <nav class="nav" id="nav" aria-label="เมนูหลัก"></nav>
+      <button class="icon-btn" id="theme" aria-label="สลับโหมดมืด/สว่าง" title="สลับโหมดมืด/สว่าง">🌓</button>
+      <button class="icon-btn burger" id="burger" aria-label="เมนู">☰</button>
+    </div>
+  </header>
+  <main id="view" tabindex="-1"><noscript><div class="container section">กรุณาเปิดใช้งาน JavaScript เพื่อใช้งานระบบนี้</div></noscript></main>
+  <footer class="footer">
+    <div class="container cols">
+      <div><h4 id="ft-name">โรงพยาบาลสมเด็จพระบรมราชเทวี ณ ศรีราชา</h4><p id="ft-unit"></p><p class="small">ตัวเลขก๊าซเรือนกระจกคำนวณจากข้อมูลที่ผู้ดูแลระบบอนุมัติแล้ว × ค่าแปลงที่กำหนดในระบบ</p></div>
+      <div><h4>เมนู</h4><p><a href="#/report">รายงานสรุป</a><br><a href="#/initiatives">ติดตามโครงการหลัก</a><br><a href="#/submit">บันทึกข้อมูล</a><br><a href="#/request">ขอรับน้ำยา EM / ปุ๋ยหมัก</a><br><a href="#/join">สมัครเข้าร่วม</a></p></div>
+      <div><h4>ข้อมูล</h4><p><a href="#/privacy">การคุ้มครองข้อมูลส่วนบุคคล</a><br><a href="#/contact">ติดต่อผู้ดูแลระบบ</a><br><a href="#/admin">สำหรับผู้ดูแลระบบ</a></p></div>
+    </div>
+  </footer>
+  <div class="toasts" id="toasts" aria-live="polite"></div>
+  <div class="tooltip" id="tip" role="tooltip"></div>
+
+  <script src="assets/js/config.js"></script>
+  <script src="apps-script/Core.js"></script>
+  <script src="assets/js/utils.js"></script>
+  <script src="assets/js/api.js"></script>
+  <script src="assets/js/demo.js"></script>
+  <script src="assets/js/admin.js"></script>
+  <script src="assets/js/app.js"></script>
+</body>
+</html>
