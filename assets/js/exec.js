@@ -43,8 +43,8 @@
     return out.slice(0, 6);
   }
 
-  function coverSlide(H, set, period) {
-    return '<section class="slide ex-cover"><div class="ex-cover-in"><span class="ex-badge">🌿 ' + esc(set.HospitalName) + '</span><h1>' + esc(set.ExecTitle || 'สรุปผลการดำเนินงานด้านสิ่งแวดล้อม') + '</h1><p class="ex-sub">' + esc(period) + '</p><p class="ex-by">' + esc(set.OwnerUnit) + '</p><p class="ex-date">ข้อมูล ณ วันที่ ' + U.dateTH(H.nowBkk().iso) + '</p></div></section>';
+  function coverSlide(H, set, period, title) {
+    return '<section class="slide ex-cover"><div class="ex-cover-in"><span class="ex-badge">🌿 ' + esc(set.HospitalName) + '</span><h1>' + esc(title || set.ExecTitle || 'สรุปผลการดำเนินงานด้านสิ่งแวดล้อม') + '</h1><p class="ex-sub">' + esc(period) + '</p><p class="ex-by">' + esc(set.OwnerUnit) + '</p><p class="ex-date">ข้อมูล ณ วันที่ ' + U.dateTH(H.nowBkk().iso) + '</p></div></section>';
   }
   function overviewSlide(H, set, list, s, months, period) {
     var tot = s.total, c = U.co2(tot.co2), trees = tot.co2 / (set.Co2AbsorbedPerTreeKgYear || 20), cart = list.filter(function (p) { return p.Metric === 'cartridge'; }).reduce(function (a, p) { return a + s.byProject[p.ProjectKey].q; }, 0);
@@ -74,20 +74,32 @@
         return '<tr><td>' + esc(p.Emoji + ' ' + p.Label) + '</td><td class="r num">' + auto(g.actual) + ' <small>' + esc(u) + '</small></td><td class="r num">' + auto(g.target) + '</td><td><div class="bar" style="--c:' + p.Color + '"><i style="width:' + Math.min(100, g.pct * 100) + '%"></i></div><small>' + nf(g.pct * 100, 1) + '%</small></td><td class="r num">' + auto(g.forecast) + ' <small>(' + nf(g.forecastPct * 100) + '%)</small></td><td><span class="chip ' + st[1] + '">' + st[0].replace(' 🎉', '') + '</span></td></tr>';
       }).join('') + '</tbody></table></div><p class="ex-note">คาดการณ์สิ้นช่วง = ผลจริง + อัตราเฉลี่ยรายเดือนที่ผ่านมา × เดือนที่เหลือ</p></section>';
   }
-  function closingSlide(H, set) {
+  function closingSlide(H, set, note) {
     var url = location.origin + location.pathname + (w.API && w.API.demo && /[?&]demo=1/.test(location.search) ? '?demo=1' : ''), qr = '';
     try { qr = QR.svg(url, { scale: 4 }); } catch (e) { /* */ }
-    return '<section class="slide ex-cover ex-end"><div class="ex-cover-in"><h1>ขอบคุณ</h1><p class="ex-sub">ติดตามผลแบบเรียลไทม์และร่วมบันทึกข้อมูลได้ที่เว็บไซต์</p><div class="ex-qr">' + qr + '</div><p class="ex-url">' + esc(url) + '</p><p class="ex-by">' + esc(set.OwnerUnit) + (set.ContactPhone ? ' · โทร ' + esc(set.ContactPhone) : '') + (set.ContactEmail ? ' · ' + esc(set.ContactEmail) : '') + '</p><p class="ex-note" style="color:rgba(255,255,255,.75)">ตัวเลขก๊าซเรือนกระจกคำนวณจากรายการที่ผู้ดูแลระบบอนุมัติแล้ว × ค่าแปลงที่กำหนดในระบบ (ค่าตั้งต้นจากระบบเดิม ควรตรวจกับ อบก./TGO ก่อนรายงานภายนอก)</p></div></section>';
+    return '<section class="slide ex-cover ex-end"><div class="ex-cover-in"><h1>ขอบคุณ</h1><p class="ex-sub">ติดตามผลแบบเรียลไทม์และร่วมบันทึกข้อมูลได้ที่เว็บไซต์</p><div class="ex-qr">' + qr + '</div><p class="ex-url">' + esc(url) + '</p><p class="ex-by">' + esc(set.OwnerUnit) + (set.ContactPhone ? ' · โทร ' + esc(set.ContactPhone) : '') + (set.ContactEmail ? ' · ' + esc(set.ContactEmail) : '') + '</p><p class="ex-note" style="color:rgba(255,255,255,.75)">' + esc(note || 'ตัวเลขก๊าซเรือนกระจกคำนวณจากรายการที่ผู้ดูแลระบบอนุมัติแล้ว × ค่าแปลงที่กำหนดในระบบ (ค่าตั้งต้นจากระบบเดิม ควรตรวจกับ อบก./TGO ก่อนรายงานภายนอก)') + '</p></div></section>';
   }
+
+  /** แท็บสลับรายงานในหน้าสรุปผู้บริหาร: on = 'sum' | 'ini' */
+  Exec.tabs = function (on) {
+    return '<nav class="ex-tabs no-print" aria-label="เลือกรายงาน">' + [['sum', '#/exec', '📊 ผลงานด้านสิ่งแวดล้อม'], ['ini', '#/exec/initiatives', '📄 ความคืบหน้าโครงการหลัก']].map(function (t) { return '<a href="' + t[1] + '"' + (t[0] === on ? ' class="on" aria-current="page"' : '') + '>' + t[2] + '</a>'; }).join('') + '</nav>';
+  };
+  /** ประกอบสไลด์เป็นชุด (ใส่เลขหน้า ปุ่มเลื่อน จุดนำทาง) · kind = ชนิดรายงาน ถ้าเปลี่ยนชนิดให้เริ่มที่สไลด์แรก */
+  Exec.deck = function (kind, slides, set, tools) {
+    if (Exec.kind !== kind) { Exec.kind = kind; Exec.i = 0; }
+    Exec.n = slides.length; if (Exec.i >= slides.length) Exec.i = 0;
+    slides = slides.map(function (h, i) { return h.replace('<section class="slide', '<section data-i="' + i + '" class="slide' + (i === Exec.i ? ' on' : '')).replace(/<\/section>$/, function () { return '<footer class="ex-foot"><span>' + esc(set.HospitalName) + '</span><span>' + (i + 1) + ' / ' + slides.length + '</span></footer></section>'; }); });
+    return '<section class="exec"><div class="exec-bar no-print"><div class="exec-nav"><button type="button" class="btn sm" id="ex-prev" aria-label="สไลด์ก่อนหน้า">◀</button><b id="ex-count"></b><button type="button" class="btn sm" id="ex-next" aria-label="สไลด์ถัดไป">▶</button></div>' + (tools && tools.left || '') +
+      '<span class="grow"></span><span class="small muted ex-hint">ใช้ ← → เลื่อนสไลด์ · F เต็มจอ</span><button type="button" class="btn sm" id="ex-full">⛶ เต็มจอ</button>' + (tools && tools.right || '') + '</div>' +
+      '<div class="deck-wrap" id="deck-wrap"><div class="deck" id="deck">' + slides.join('') + '</div></div><div class="exec-dots no-print" id="ex-dots">' + slides.map(function (_, i) { return '<button type="button" data-go="' + i + '" aria-label="ไปสไลด์ ' + (i + 1) + '"></button>'; }).join('') + '</div></section>';
+  };
+  Exec.parts = { cover: coverSlide, closing: closingSlide, head: head, tile: tile };
+  Exec.show = function (root) { show(root, Exec.i); };
 
   Exec.view = function (H) {
     var set = H.sett(), list = selected(H), period = H.periodLabel(), months = H.monthsOfRange(), s = Core.summarize(H.S.boot.agg, list, set, H.range());
     var slides = [coverSlide(H, set, period), overviewSlide(H, set, list, s, months, period)].concat(list.map(function (p) { return projectSlide(H, set, p, s, months, period); }), [goalsSlide(H, set, list, s, months, period), closingSlide(H, set)]).filter(Boolean);
-    Exec.n = slides.length; if (Exec.i >= slides.length) Exec.i = 0;
-    slides = slides.map(function (h, i) { return h.replace('<section class="slide', '<section data-i="' + i + '" class="slide' + (i === Exec.i ? ' on' : '')).replace(/<\/section>$/, '<footer class="ex-foot"><span>' + esc(set.HospitalName) + '</span><span>' + (i + 1) + ' / ' + slides.length + '</span></footer></section>'); });
-    return '<section class="exec"><div class="exec-bar no-print"><div class="exec-nav"><button class="btn sm" id="ex-prev" aria-label="สไลด์ก่อนหน้า">◀</button><b id="ex-count"></b><button class="btn sm" id="ex-next" aria-label="สไลด์ถัดไป">▶</button></div>' + H.periodBar().replace('class="toolbar no-print"', 'class="exec-per"') +
-      '<span class="grow"></span><span class="small muted ex-hint">ใช้ ← → เลื่อนสไลด์ · F เต็มจอ</span><button class="btn sm" id="ex-full">⛶ เต็มจอ</button><button class="btn sm primary" id="ex-print">🖨️ พิมพ์ / บันทึก PDF</button></div>' +
-      '<div class="deck-wrap" id="deck-wrap"><div class="deck" id="deck">' + slides.join('') + '</div></div><div class="exec-dots no-print" id="ex-dots">' + slides.map(function (_, i) { return '<button data-go="' + i + '" aria-label="ไปสไลด์ ' + (i + 1) + '"></button>'; }).join('') + '</div></section>';
+    return Exec.tabs('sum') + Exec.deck('sum', slides, set, { left: H.periodBar().replace('class="toolbar no-print"', 'class="exec-per"'), right: '<button type="button" class="btn sm primary" id="ex-print">🖨️ พิมพ์ / บันทึก PDF</button>' });
   };
 
   function show(root, i) {
@@ -98,14 +110,16 @@
   }
   Exec.bind = function (root) {
     show(root, Exec.i);
+    if (Exec.root === root) return;   // root (#view) อยู่ถาวร ผูกครั้งเดียวพอ ไม่อย่างนั้นปุ่มจะทำงานซ้ำเมื่อวาดหน้าใหม่
     root.addEventListener('click', function (e) {
+      if (!U.$('#deck', root)) return;
       if (e.target.closest('#ex-prev')) show(root, Exec.i - 1); else if (e.target.closest('#ex-next')) show(root, Exec.i + 1);
       else if (e.target.closest('#ex-print')) window.print();
       else if (e.target.closest('#ex-full')) toggleFull(root);
       else { var g = e.target.closest('[data-go]'); if (g) show(root, Number(g.dataset.go)); else if (e.target.closest('.slide') && document.fullscreenElement) show(root, Exec.i + 1); }
     });
     var x0 = null; root.addEventListener('touchstart', function (e) { x0 = e.touches[0].clientX; }, { passive: true });
-    root.addEventListener('touchend', function (e) { if (x0 == null) return; var dx = e.changedTouches[0].clientX - x0; if (Math.abs(dx) > 50) show(root, Exec.i + (dx < 0 ? 1 : -1)); x0 = null; }, { passive: true });
+    root.addEventListener('touchend', function (e) { if (x0 == null || !U.$('#deck', root)) return; var dx = e.changedTouches[0].clientX - x0; if (Math.abs(dx) > 50) show(root, Exec.i + (dx < 0 ? 1 : -1)); x0 = null; }, { passive: true });
     Exec.root = root;
   };
   function toggleFull(root) {
@@ -113,7 +127,7 @@
     if (document.fullscreenElement) document.exitFullscreen(); else if (el.requestFullscreen) el.requestFullscreen().catch(function () { U.toast('เบราว์เซอร์ไม่อนุญาตให้เต็มจอ', 'err'); });
   }
   document.addEventListener('keydown', function (e) {
-    if (location.hash.indexOf('#/exec') !== 0 || !Exec.root || !document.body.contains(Exec.root) || /INPUT|SELECT|TEXTAREA/.test((e.target.tagName || ''))) return;
+    if (!Exec.root || !U.$('#deck', Exec.root) || U.$('#modal-bg') || (e.key === ' ' && /^(BUTTON|A|SUMMARY)$/.test(e.target.tagName || '')) || /INPUT|SELECT|TEXTAREA/.test((e.target.tagName || ''))) return;
     if (e.key === 'ArrowRight' || e.key === 'PageDown' || e.key === ' ') { e.preventDefault(); show(Exec.root, Exec.i + 1); }
     else if (e.key === 'ArrowLeft' || e.key === 'PageUp') { e.preventDefault(); show(Exec.root, Exec.i - 1); }
     else if (e.key === 'Home') show(Exec.root, 0); else if (e.key === 'End') show(Exec.root, Exec.n - 1);

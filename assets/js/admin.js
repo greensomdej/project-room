@@ -397,7 +397,7 @@
       var all1 = ks.length === all.length;
       call('saveExecConfig', { projects: all1 ? [] : ks, title: f.elements.title.value }).then(function () { return App.refreshData(); }).then(function () { U.toast('บันทึกแล้ว'); $('#ex-msg').innerHTML = '<div class="alert ok">บันทึกแล้ว — เปิดหน้าสรุปผู้บริหารเพื่อดูผล</div>'; }).catch(function (er) { $('#ex-msg').innerHTML = '<div class="alert bad">' + esc(er.message) + '</div>'; });
     };
-    $('#ex-share').onclick = function () { Share.open({ title: 'สรุปผู้บริหาร', emoji: '🎞️', file: 'exec', targets: [{ label: 'หน้าสรุปผู้บริหาร', hash: '#/exec', file: 'exec', poster: 'สแกน QR เพื่อดูสรุปผลงานด้านสิ่งแวดล้อมแบบเรียลไทม์', hint: 'ลิงก์หน้าสไลด์สรุปสำหรับผู้บริหาร (เปิดดูได้โดยไม่ต้องเข้าสู่ระบบ)' }] }); };
+    $('#ex-share').onclick = function () { Share.open({ title: 'สรุปผู้บริหาร', emoji: '🎞️', file: 'exec', targets: [{ label: 'หน้าสรุปผู้บริหาร', hash: '#/exec', file: 'exec', poster: 'สแกน QR เพื่อดูสรุปผลงานด้านสิ่งแวดล้อมแบบเรียลไทม์', hint: 'ลิงก์หน้าสไลด์สรุปสำหรับผู้บริหาร (เปิดดูได้โดยไม่ต้องเข้าสู่ระบบ)' }, { label: 'ความคืบหน้าโครงการหลัก', hash: '#/exec/initiatives', file: 'exec-initiatives', poster: 'สแกน QR เพื่อดูความคืบหน้าโครงการหลักด้านสิ่งแวดล้อม', hint: 'ลิงก์รายงานความคืบหน้าโครงการหลัก (เปิดดูได้โดยไม่ต้องเข้าสู่ระบบ)' }] }); };
   };
 
   PAGES.batches = function () {
@@ -478,7 +478,7 @@
   /* ----------------------------- โครงการหลัก ----------------------------- */
   var INI_ST = [['planned', 'วางแผน'], ['ongoing', 'กำลังดำเนินการ'], ['delayed', 'ล่าช้า'], ['done', 'เสร็จสมบูรณ์']], INI_CHIP = { ongoing: ['กำลังดำเนินการ', 'info'], delayed: ['ล่าช้า', 'bad'], done: ['เสร็จสมบูรณ์', 'ok'], planned: ['วางแผน', ''] };
   PAGES.initiatives = function () {
-    var ed = can('editor'); actions(ed ? '<button class="btn primary" id="i-add">＋ เพิ่มโครงการหลัก</button>' : '');
+    var ed = can('editor'); actions('<a class="btn" href="#/exec/initiatives">📄 ออกรายงานความคืบหน้า</a>' + (ed ? '<button class="btn primary" id="i-add">＋ เพิ่มโครงการหลัก</button>' : ''));
     call('listInitiatives').then(function (d) {
       body().innerHTML = table(['โครงการ', 'หน่วยงาน', 'กำหนดเสร็จ', 'สถานะ', '>ความคืบหน้า', ''], d.items.map(function (i) {
         return '<tr><td><b>' + esc(i.Name) + '</b><div class="small muted">' + esc(i.Category) + (Number(i.IsArchived) ? ' · เก็บถาวร' : '') + '</div></td><td class="small">' + esc(i.Department) + '<div class="muted">' + esc(i.Owner) + '</div></td><td class="small">' + U.dateTH(i.TargetDate) + '</td><td>' + chip(i.Status, INI_CHIP) + '</td><td class="r num">' + nf(i.Progress) + '%<div class="bar" style="width:90px;margin-left:auto;--c:#2563eb"><i style="width:' + i.Progress + '%"></i></div></td><td class="r">' + (ed ? '<button class="btn sm" data-log="' + i.InitiativeID + '">+ ความคืบหน้า</button> <button class="btn sm" data-edit="' + i.InitiativeID + '">แก้ไข</button>' : '') + '</td></tr>';

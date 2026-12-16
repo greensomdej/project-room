@@ -323,3 +323,28 @@ body.src-on .fig[data-src] { padding-right: 1.6rem; }
   .deck { width: 297mm; aspect-ratio: auto; height: auto; }
   .deck .slide { display: flex !important; position: relative; width: 297mm; height: 167mm; break-after: page; border-radius: 0; animation: none; padding: 2.4cqw 3cqw 3.4cqw; }
 }
+
+/* ===== รายงานความคืบหน้าโครงการหลัก (พื้นขาวเสมอ ให้ตัวอย่างตรงกับที่พิมพ์) ===== */
+.ir-pick { display: grid; grid-template-columns: repeat(auto-fill, minmax(290px, 1fr)); max-height: 290px; overflow: auto; } .ir-pick label { font-size: .9rem; line-height: 1.4; } .ir-pick input { flex: none; }
+.ir-sheet { --surface: #fff; --surface2: #f4f8f6; --bg2: #e5ece8; --ink: #0d1f19; --muted: #4c6459; --line: #d3dfd9; color-scheme: light; color: var(--ink); padding: clamp(1rem, 3vw, 2.2rem); }
+.ir-head { border-bottom: 3px solid #0f766e; padding-bottom: .8rem; margin-bottom: 1rem; } .ir-head h2 { margin: .15rem 0 .3rem; font-size: 1.45rem; color: #064e3b; }
+.ir-tiles { display: grid; grid-template-columns: repeat(6, 1fr); gap: .6rem; margin-bottom: 1.3rem; } .ir-tiles > div { border: 1px solid var(--line); border-radius: 10px; padding: .55rem .7rem; } .ir-tiles b { display: block; font-family: var(--font-h); font-size: 1.35rem; line-height: 1.2; } .ir-tiles span { font-size: .78rem; color: var(--muted); }
+@media (max-width: 800px) { .ir-tiles { grid-template-columns: repeat(3, 1fr); } }
+.ir-nw, .ir-st { white-space: nowrap; } .ir-st { color: var(--s); font-weight: 600; font-size: .88rem; } .ir-st::before { content: ''; display: inline-block; width: 9px; height: 9px; border-radius: 50%; background: var(--s); margin-right: .4rem; }
+.ir-prog { min-width: 90px; } .ir-sheet .bar > i { background: var(--s); } .ir-late { color: #b91c1c; font-weight: 600; } .ir-sec { margin-top: 1.6rem; }
+.ir-item { border-top: 1px solid var(--line); padding: .9rem 0; } .ir-item-h { display: flex; justify-content: space-between; gap: 1rem; align-items: baseline; } .ir-item-h h4 { margin: 0 0 .4rem; font-size: 1.05rem; } .ir-item-h b { font-size: 1rem; } .ir-item-h > div { white-space: nowrap; }
+.ir-logs { margin-top: .7rem; } .ir-log { display: grid; grid-template-columns: 6.2rem 3.2rem 1fr; gap: .5rem; font-size: .92rem; padding: .2rem 0; align-items: baseline; overflow-wrap: anywhere; } .ir-note { border-top: 1px solid var(--line); padding-top: .7rem; margin: .4rem 0 0; }
+@page inireport { size: A4 portrait; margin: 14mm 13mm; }
+@media print {
+  .ir-sheet { page: inireport; border: 0; border-radius: 0; padding: 0; break-inside: auto; -webkit-print-color-adjust: exact; print-color-adjust: exact; }
+  body:has(.ir-sheet) .container { width: 100%; max-width: none; } body:has(.ir-sheet) #ir-out { margin: 0 !important; } .ir-sheet .tbl-wrap { overflow: visible; } .ir-sheet .tbl th { position: static; }
+  .ir-tiles { grid-template-columns: repeat(6, 1fr); } .ir-item, .ir-tbl tr, .ir-log, .ir-tiles, .ir-item-h { break-inside: avoid; } .ir-item-h, .ir-sheet h3, .ir-logs .lbl { break-after: avoid; }
+}
+/* แท็บในหน้าสรุปผู้บริหาร + สไลด์โครงการหลัก */
+.ex-tabs { display: flex; gap: .4rem; width: fit-content; max-width: calc(100% - 2rem); margin: 1rem auto; padding: .3rem; border: 1px solid var(--line); border-radius: 14px; background: var(--surface); }
+.ex-tabs a { padding: .55rem 1.1rem; border-radius: 10px; color: var(--muted); font-weight: 600; text-align: center; } .ex-tabs a:hover { background: var(--bg2); text-decoration: none; } .ex-tabs a.on { background: var(--brand); color: #fff; }
+[data-theme='dark'] .ex-tabs a.on { color: #04201a; }
+.slide .ir-st { font-size: 1.2cqw; } .slide .ir-st::before { width: .8cqw; height: .8cqw; margin-right: .4cqw; } .slide .muted { color: #587066; } .slide small.ir-late { color: #b91c1c; }
+.slide .ir-half { flex: 1.2; } .slide .ir-bigbar { height: 1.1cqw; margin: 1cqw 0; background: #e5ece8; } .slide .ir-bigbar i { background: var(--c); } .slide .ir-p { margin: 0 0 .7cqw; overflow-wrap: anywhere; } .slide .ir-ltbl td { vertical-align: top; overflow-wrap: anywhere; } .slide .ir-ltbl .ir-nw { width: 10cqw; } .slide .ir-ltbl .num { white-space: nowrap; }
+@media print { body:has(.exec) #ir-out { margin: 0 !important; } body:has(#ir-out .exec) .container { width: 100%; } }
+@media print { body:has(.ir-sheet) { page: inireport; } .deck .slide:last-child { break-after: auto; } }  /* กันหน้าว่างเกิน */
