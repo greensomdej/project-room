@@ -16,6 +16,8 @@
     co2: function (kg) { kg = Number(kg) || 0; return Math.abs(kg) >= 1000 ? { v: kg / 1000, u: 'tCO₂e', t: U.n(kg / 1000, 2) } : { v: kg, u: 'kgCO₂e', t: U.n(kg, kg >= 100 ? 0 : 1) }; },
     be: function (y) { return Number(y) + 543; },
     ym: function (y, m) { return MSHORT[m - 1] + ' ' + String(U.be(y)).slice(2); },
+    /** ช่วงเดือน yyyymm (ค.ศ.) → ข้อความ พ.ศ. เช่น "ม.ค. – มิ.ย. 2569" · เดือนเดียว = ชื่อเต็ม */
+    rangeText: function (from, to) { var y1 = Math.floor(from / 100), y2 = Math.floor(to / 100); return from === to ? MONTHS[from % 100 - 1] + ' ' + U.be(y1) : MSHORT[from % 100 - 1] + (y1 === y2 ? '' : ' ' + U.be(y1)) + ' – ' + MSHORT[to % 100 - 1] + ' ' + U.be(y2); },
     dateTH: function (iso) { if (!iso) return '-'; var p = String(iso).slice(0, 10).split('-'); return p.length < 3 ? iso : Number(p[2]) + ' ' + MSHORT[Number(p[1]) - 1] + ' ' + U.be(p[0]); },
     dt: function (s) { if (!s) return '-'; return U.dateTH(s) + (String(s).length > 10 ? ' ' + String(s).slice(11, 16) : ''); },
     $: function (sel, root) { return (root || document).querySelector(sel); },
@@ -61,7 +63,7 @@
   var Charts = {
     /** แท่ง/แท่งซ้อน + เส้นเป้าหมาย.  opt: {labels, series:[{name,color,values}], stacked, target:[], height, fmt, unit} */
     bars: function (o) {
-      var W = 720, Hh = o.height || 280, pl = 46, pr = 12, pt = 16, pb = 30, n = o.labels.length, fmt = o.fmt || U.compact;
+      var W = 720, Hh = o.height || 280, pl = 46, pr = 12, pt = 16, pb = 30, n = o.labels.length, fmt = o.fmt || U.compact, skip = Math.ceil(n / 14);   // ช่วงยาว: เว้นชื่อเดือนบางช่องไม่ให้ทับกัน
       var tot = o.labels.map(function (_, i) { return o.stacked ? o.series.reduce(function (a, s) { return a + (s.values[i] || 0); }, 0) : Math.max.apply(null, o.series.map(function (s) { return s.values[i] || 0; }).concat([0])); });
       var mx = niceMax(Math.max.apply(null, tot.concat(o.target || [], [0]))), iw = W - pl - pr, ih = Hh - pt - pb, band = iw / n, ns = o.stacked ? 1 : o.series.length, bw = Math.min(46, band * .68 / ns);
       var y = function (v) { return pt + ih - (v / mx) * ih; }, s = '<svg class="chart" viewBox="0 0 ' + W + ' ' + Hh + '" role="img" aria-label="' + U.esc(o.label || 'กราฟ') + '">';
@@ -73,7 +75,7 @@
           var v = se.values[i] || 0; if (!v) return; var h = Math.max(1.5, v / mx * ih), x = o.stacked ? cx - bw / 2 : cx - (ns * bw) / 2 + si * bw, yy = o.stacked ? base - acc - h : base - h; acc += h;
           s += '<rect class="bar-r" x="' + x + '" y="' + yy + '" width="' + bw + '" height="' + h + '" rx="' + Math.min(5, bw / 3) + '" fill="' + se.color + '"/>';
         });
-        s += '<text x="' + cx + '" y="' + (Hh - 10) + '" text-anchor="middle">' + U.esc(lb) + '</text></g>';
+        s += (i % skip ? '' : '<text x="' + cx + '" y="' + (Hh - 10) + '" text-anchor="middle">' + U.esc(lb) + '</text>') + '</g>';
       });
       if (o.target && o.target.some(function (v) { return v > 0; })) {   // เส้นเป้าหมาย (ค่า null = ไม่มีเป้าในช่วงนั้น ตัดเส้น)
         var seg = [], segs = [];
@@ -90,7 +92,7 @@
       var x = function (i) { return pl + (n > 1 ? iw * i / (n - 1) : iw / 2); }, y = function (v) { return pt + ih - (v / mx) * ih; };
       var s = '<svg class="chart" viewBox="0 0 ' + W + ' ' + Hh + '" role="img" aria-label="' + U.esc(o.label || 'กราฟเส้น') + '">';
       for (var g = 0; g <= 4; g++) { var gv = mx * g / 4, gy = y(gv); s += '<line class="grid-l" x1="' + pl + '" x2="' + (W - pr) + '" y1="' + gy + '" y2="' + gy + '"/><text x="' + (pl - 8) + '" y="' + (gy + 4) + '" text-anchor="end">' + fmt(gv) + '</text>'; }
-      o.labels.forEach(function (lb, i) { s += '<text x="' + x(i) + '" y="' + (Hh - 10) + '" text-anchor="middle">' + U.esc(lb) + '</text>'; });
+      o.labels.forEach(function (lb, i) { if (i % Math.ceil(n / 14)) return; s += '<text x="' + x(i) + '" y="' + (Hh - 10) + '" text-anchor="middle">' + U.esc(lb) + '</text>'; });
       o.series.forEach(function (se) {
         var seg = [], segs = []; se.values.forEach(function (v, i) { if (v == null) { if (seg.length) segs.push(seg); seg = []; } else seg.push([x(i), y(v)]); }); if (seg.length) segs.push(seg);
         if (se.area && segs[0]) { var sg0 = segs[0]; s += '<polygon points="' + sg0.map(function (q) { return q.join(','); }).join(' ') + ' ' + sg0[sg0.length - 1][0] + ',' + y(0) + ' ' + sg0[0][0] + ',' + y(0) + '" fill="' + se.color + '" opacity=".12"/>'; }
@@ -121,6 +123,23 @@
   var Ini = {
     ST: { achieved: ['แล้วเสร็จ', 'ok'], ontrack: ['เป็นไปตามแผน', 'ok'], near: ['ใกล้เคียงแผน', 'info'], behind: ['ช้ากว่าแผน', 'bad'], notstarted: ['ยังไม่ถึงกำหนดเริ่ม', ''] },
     today: function () { return U.todayBkk().toISOString().slice(0, 10); },
+    /**
+     * สถานะของโครงการหลัก ณ วันสิ้นสุดช่วง (from/to = yyyy-mm-dd หรือว่าง): ช่วงที่ยังไม่จบใช้ค่าปัจจุบัน · ช่วงที่ผ่านไปแล้วใช้บันทึกล่าสุดที่ไม่เกินวันนั้น
+     * known = false คือไม่มีบันทึกก่อนวันสิ้นสุดช่วง · active = โครงการอยู่ระหว่างดำเนินการหรือมีความเคลื่อนไหวในช่วงนี้
+     */
+    snap: function (i, from, to) {
+      var day = function (v) { return String(v || '').slice(0, 10); }, today = Ini.today(), all = i.Logs || [], past = !!to && to < today, asOf = past ? to : today, status = i.Status, progress = Number(i.Progress || 0), known = true, at = null;
+      if (past) { at = all.filter(function (l) { return day(l.LogDate) <= to; })[0]; known = !!at; status = at ? at.Status : ''; progress = at ? Number(at.Progress || 0) : null; }
+      var base = from ? all.filter(function (l) { return day(l.LogDate) < from; })[0] : null;
+      var logs = all.filter(function (l) { var d = day(l.LogDate); return (!from || d >= from) && (!to || d <= to); }), start = day(i.StartDate), lim = (w.App && w.App.S.boot && w.App.S.boot.logLimit) || 8;
+      var kpiAt = !past || !at || at.Actual === '' || at.Actual == null ? null : Object.assign({}, i, { KpiActual: at.Actual });
+      return {
+        i: i, known: known, status: status, progress: progress, logs: logs, past: past, asOf: asOf, plan: known ? Ini.plan(i, progress, status, asOf) : null,
+        change: known && base ? progress - Number(base.Progress || 0) : null, overdue: known && status !== 'done' && !!day(i.TargetDate) && day(i.TargetDate) < asOf,
+        active: logs.length > 0 || (!(start && to && start > to) && !(base && base.Status === 'done')), capped: all.length >= lim && logs.indexOf(all[all.length - 1]) >= 0, limit: lim,
+        kpiText: past ? (kpiAt ? Ini.kpiText(kpiAt) : '') : Ini.kpiText(i)
+      };
+    },
     /** เทียบแผนตามเวลา ณ วันที่ iso (ไม่ระบุ = วันนี้) · null = ไม่มีวันเริ่ม/กำหนดเสร็จ */
     plan: function (i, progress, status, iso) { return Core.planStats(i, progress == null ? i.Progress : progress, status || i.Status, iso || Ini.today()); },
     isKpi: function (i) { return i.ProgressMode === 'kpi'; },

@@ -109,6 +109,13 @@ button, input, select, textarea { font: inherit; color: inherit; }
 .grid > * { min-width: 0; }
 .toolbar { display: flex; gap: .6rem; flex-wrap: wrap; align-items: center; }
 .toolbar .grow { flex: 1; }
+/* ตัวเลือกช่วงเวลา + บรรทัดเปรียบเทียบกับช่วงก่อน */
+.per { display: flex; flex-wrap: wrap; gap: .4rem .5rem; align-items: center; } .per .input { width: auto; max-width: 100%; } .per-t { font-size: .85rem; color: var(--muted); }
+.per-card { position: relative; z-index: 2; padding: .9rem 1rem; margin: -4.2rem 0 1rem; } .per-card + .kpis { margin-top: 0; }
+.delta { font-size: .8rem; font-weight: 600; color: var(--muted); margin-top: .25rem; } .delta.up { color: #047857; } .delta.down { color: #b91c1c; } td .delta { display: inline; margin: 0; white-space: nowrap; }
+[data-theme=dark] .delta.up { color: #6ee7b7; } [data-theme=dark] .delta.down { color: #fca5a5; }
+@media (max-width: 640px) { .per .input { flex: 1 1 42%; min-width: 0; } .per #pt { flex-basis: 100%; } .per-t { flex-basis: 100%; margin-bottom: -.2rem; } }
+@media (max-width: 640px) { .exec-bar .per { width: 100%; } }
 
 .kpis { display: grid; grid-template-columns: repeat(6, 1fr); gap: 1rem; margin-top: -4.2rem; position: relative; z-index: 2; }
 @media (max-width: 1100px) { .kpis { grid-template-columns: repeat(3, 1fr); } } @media (max-width: 600px) { .kpis { grid-template-columns: repeat(2, 1fr); } }
@@ -311,6 +318,7 @@ body.src-on .fig[data-src] { padding-right: 1.6rem; }
 .ex-ring { display: flex; gap: 1cqw; align-items: center; margin-top: 1cqw; font-size: 1.3cqw; } .ex-ring svg { width: 7cqw; height: 7cqw; } .ex-ring span { color: #587066; font-size: 1.1cqw; }
 .ex-tbl { width: 100%; border-collapse: collapse; font-size: 1.2cqw; } .ex-tbl th, .ex-tbl td { padding: .55cqw .7cqw; border-bottom: 1px solid #dde8e3; text-align: left; } .ex-tbl .r { text-align: right; } .ex-tbl th { color: #587066; font-weight: 600; font-size: 1.05cqw; }
 .ex-tbl .bar { height: .8cqw; background: #e5ece8; border-radius: 99px; overflow: hidden; } .ex-tbl .bar i { display: block; height: 100%; background: var(--c); } .ex-tbl small { color: #587066; }
+.ex-d { display: inline-block; margin-left: .5cqw; font-weight: 600; } .ex-d.up { color: #047857; } .ex-d.down { color: #b91c1c; } .ex-kpis + .ex-cmp { margin: -.6cqw 0 .6cqw; }
 .ex-note { font-size: 1cqw; color: #587066; margin: .8cqw 0 0; }
 .ex-foot { position: absolute; left: 3cqw; right: 3cqw; bottom: 1cqw; display: flex; justify-content: space-between; font-size: .95cqw; color: #8aa096; }
 .ex-cover { background: linear-gradient(135deg, #064e3b, #0f766e 55%, #10b981); color: #fff; justify-content: center; } .ex-cover .ex-foot { color: rgba(255,255,255,.7); }

@@ -15,7 +15,7 @@
 var Core = (function () {
   'use strict';
 
-  var VERSION = '1.1.0';
+  var VERSION = '1.2.0';
   var NOTICE_VERSION = '2026-12-v1';
   var GROUPS = ['staff', 'dept', 'public', 'company'];
   var GROUP_LABEL = { staff: 'เจ้าหน้าที่', dept: 'หน่วยงาน', 'public': 'ประชาชน', company: 'บริษัท/องค์กรภายนอก' };
@@ -287,7 +287,7 @@ var Core = (function () {
   function emptyTotals() { return { q: 0, co2: 0, kg: 0, trees: 0, liters: 0, sheets: 0, items: 0, baht: 0, saved: 0, n: 0 }; }
   function addTo(t, o) { for (var k in o) if (k in t) t[k] += o[k]; }
 
-  /** สรุปผลจากแถวสรุป (agg) — opt: {from:yyyymm, to:yyyymm, project} */
+  /** สรุปผลจากแถวสรุป (agg) — opt: {from:yyyymm, to:yyyymm, project, months:{1:1,…} = เฉพาะเดือนเหล่านี้ของทุกปี, yearStart = เดือนเริ่มปีที่ใช้จัดกลุ่ม byYear (10 = ปีงบประมาณ)} */
   function summarize(agg, projects, S, opt) {
     opt = opt || {};
     var pm = idx(projects, 'ProjectKey');
@@ -298,6 +298,7 @@ var Core = (function () {
       var ym = num(r.Year) * 100 + num(r.Month);
       if (opt.from && ym < opt.from) return;
       if (opt.to && ym > opt.to) return;
+      if (opt.months && !opt.months[num(r.Month)]) return;
       if (opt.project && r.ProjectKey !== opt.project) return;
       var o = evalRow(p, r, S);
       addTo(res.byProject[r.ProjectKey], o); addTo(res.total, o);
@@ -305,7 +306,8 @@ var Core = (function () {
       var bm = res.byMonth[mk] || (res.byMonth[mk] = { total: emptyTotals(), byProject: {} });
       addTo(bm.total, o);
       var bp = bm.byProject[r.ProjectKey] || (bm.byProject[r.ProjectKey] = emptyTotals()); addTo(bp, o);
-      var by = res.byYear[r.Year] || (res.byYear[r.Year] = { total: emptyTotals(), byProject: {} });
+      var yk = num(r.Year) + (opt.yearStart > 1 && num(r.Month) >= opt.yearStart ? 1 : 0);
+      var by = res.byYear[yk] || (res.byYear[yk] = { total: emptyTotals(), byProject: {} });
       addTo(by.total, o);
       var byp = by.byProject[r.ProjectKey] || (by.byProject[r.ProjectKey] = emptyTotals()); addTo(byp, o);
     });
@@ -388,8 +390,27 @@ var Core = (function () {
 
   /** ช่วงเวลา: calendar (ม.ค.–ธ.ค.) หรือ fiscal (เริ่มเดือน fm ของปีก่อนหน้า) */
   function periodRange(type, year, fiscalStart) {
-    if (type === 'fiscal') { var fm = fiscalStart || 10; return { from: (year - 1) * 100 + fm, to: year * 100 + (fm - 1 || 12) }; }
+    var fm = fiscalStart || 10; if (type === 'fiscal' && fm > 1) return { from: (year - 1) * 100 + fm, to: year * 100 + fm - 1 };
     return { from: year * 100 + 1, to: year * 100 + 12 };
+  }
+  /* เดือนแบบตัวเลข yyyymm (ค.ศ.) — ใช้กับตัวเลือกช่วงเวลาทั้งระบบ */
+  function ymIndex(ym) { return Math.floor(ym / 100) * 12 + ym % 100 - 1; }
+  function ymAdd(ym, n) { var t = ymIndex(ym) + n; return Math.floor(t / 12) * 100 + t % 12 + 1; }
+  /** จำนวนเดือนตั้งแต่ from ถึง to (นับทั้งสองเดือน) */
+  function ymCount(from, to) { return ymIndex(to) - ymIndex(from) + 1; }
+  function monthsBetween(from, to) { var out = []; for (var n = ymCount(from, to), i = 0; i < n; i++) { var v = ymAdd(from, i); out.push({ y: Math.floor(v / 100), m: v % 100 }); } return out; }
+  /** วันที่ → yyyymm · ไม่มีวันที่ที่ใช้ได้ = 0 */
+  function ymOf(date) { var s = String(date || ''); return /^\d{4}-\d{2}/.test(s) ? num(s.slice(0, 4)) * 100 + num(s.slice(5, 7)) : 0; }
+  function ymFirstDay(ym) { return isoDate(Math.floor(ym / 100), ym % 100, 1); }
+  function ymLastDay(ym) { return addDays(ymFirstDay(ymAdd(ym, 1)), -1); }
+  /**
+   * ช่วงเดียวกันของปีก่อน: ถ้าช่วงที่เลือกยังไม่จบ ตัดที่เดือนปัจจุบัน เพื่อเทียบจำนวนเดือนเท่ากัน
+   * ช่วงที่ยาวเกิน 12 เดือนถอยหลังเป็นจำนวนปีเต็มที่ไม่ทับกัน · null = ช่วงยังไม่เริ่ม
+   */
+  function previousRange(r, cur) {
+    var to = Math.min(r.to, cur); if (to < r.from) return null;
+    var k = 12 * Math.ceil(ymCount(r.from, to) / 12);
+    return { cur: { from: r.from, to: to }, prev: { from: ymAdd(r.from, -k), to: ymAdd(to, -k) } };
   }
 
   /** รวมข้อมูลที่อนุมัติแล้วเป็นแถวสรุป เพื่อส่งให้หน้าเว็บ (ไม่มีข้อมูลส่วนบุคคล) */
@@ -539,6 +560,7 @@ var Core = (function () {
   var H = {};
 
   /* ---------- สาธารณะ ---------- */
+  var LOG_LIMIT = 100;   // ประวัติต่อโครงการหลักที่ส่งให้หน้าเว็บ (ใช้หาสถานะ ณ สิ้นช่วงเวลาที่เลือก)
   H.bootstrap = { fn: function (ctx) {
     var cached = ctx.env.cacheGet('boot'); if (cached) return cached;
     var db = ctx.db, projects = db.all('Projects').filter(function (p) { return truthy(p.Visible); })
@@ -554,21 +576,21 @@ var Core = (function () {
     var leaderMap = {};
     recs.forEach(function (r) {
       if (r.SubmitterType !== 'dept' || r.Kind !== 'collect') return;
-      var dn = deptName(r), k = r.ProjectKey + '|' + r.Year + '|' + dn, pj = pmapB[r.ProjectKey];
-      var l = leaderMap[k] || (leaderMap[k] = { ProjectKey: r.ProjectKey, Year: num(r.Year), Dept: dn, Qty: 0, Unit: primaryUnit(pj), Count: 0, Category: r.Category });
+      var dn = deptName(r), k = r.ProjectKey + '|' + r.Year + '|' + r.Month + '|' + dn, pj = pmapB[r.ProjectKey];
+      var l = leaderMap[k] || (leaderMap[k] = { ProjectKey: r.ProjectKey, Year: num(r.Year), Month: num(r.Month), Dept: dn, Qty: 0, Count: 0 });
       l.Qty += evalRow(pj, r, Sset).q; l.Count++;   // แปลงเป็นหน่วยหลักก่อนรวม (เช่น ปี๊บ → ลิตร)
     });
     var logs = db.all('InitiativeLogs').filter(function (l) { return !truthy(l.IsDeleted); });
     var initiatives = db.all('Initiatives').map(function (i) {
       var my = logs.filter(function (l) { return l.InitiativeID === i.InitiativeID; }).sort(function (a, b) { return String(b.LogDate).localeCompare(String(a.LogDate)); });
-      var o = omit(i, ['Owner']); o.Logs = my.slice(0, 8).map(function (l) { return pick(l, ['LogDate', 'StatusText', 'Status', 'Progress', 'Actual']); }); return o;
+      var o = omit(i, ['Owner']); o.Logs = my.slice(0, LOG_LIMIT).map(function (l) { return pick(l, ['LogDate', 'StatusText', 'Status', 'Progress', 'Actual']); }); return o;
     }).sort(function (a, b) { return num(a.SortOrder) - num(b.SortOrder); });
     var depts = db.all('Departments').filter(function (d) { return truthy(d.IsActive); })
       .sort(function (a, b) { return num(a.SortOrder) - num(b.SortOrder); }).map(function (d) { return { id: d.DepartmentID, name: d.DepartmentName, pin: !!d.PinHash }; });
     var distMap = {};
     db.all('Requests').forEach(function (r) {
       if (r.Status !== 'received') return;
-      var k = r.ProjectKey + '|' + r.Unit, d = distMap[k] || (distMap[k] = { ProjectKey: r.ProjectKey, Unit: r.Unit, Qty: 0, Count: 0 });
+      var ym = ymOf(r.AdminAt || r.CreatedAt), k = r.ProjectKey + '|' + r.Unit + '|' + ym, d = distMap[k] || (distMap[k] = { ProjectKey: r.ProjectKey, Unit: r.Unit, Ym: ym, Qty: 0, Count: 0 });
       d.Qty += num(r.ConfirmedQty); d.Count++;
     });
     var distributed = Object.keys(distMap).map(function (k) { return distMap[k]; });
@@ -590,11 +612,11 @@ var Core = (function () {
     var share = {
       items: shItems.filter(function (i) { return num(i.Qty) > 0; }).sort(function (a, b) { return String(a.Category).localeCompare(String(b.Category)) || String(a.Name).localeCompare(String(b.Name)); })
         .map(function (i) { return { ItemID: i.ItemID, Name: i.Name, Category: i.Category, Unit: i.Unit, Qty: num(i.Qty), UnitValue: num(i.UnitValue) }; }),
-      out: shareOut.slice(0, 80).map(function (l) { return { Date: l.Date, Dept: l.DeptName, Item: l.ItemName, Qty: Math.abs(num(l.Qty)), Unit: l.Unit, Value: Math.abs(num(l.Qty)) * num(l.UnitValue) }; }),
+      out: shareOut.slice(0, 1500).map(function (l) { return { Date: l.Date, Dept: l.DeptName, Item: l.ItemName, Qty: Math.abs(num(l.Qty)), Unit: l.Unit, Value: Math.abs(num(l.Qty)) * num(l.UnitValue) }; }),
       totals: { itemsInStock: shItems.filter(function (i) { return num(i.Qty) > 0; }).length, stockValue: shItems.reduce(function (a, i) { return a + num(i.Qty) * num(i.UnitValue); }, 0), outCount: shareOut.length, outValue: shareOut.reduce(function (a, l) { return a + Math.abs(num(l.Qty)) * num(l.UnitValue); }, 0) }
     };
     var allReq = db.all('Requests'), allUse = db.all('BatchUsage'), allChk = db.all('BatchChecks');
-    var batches = db.all('Batches').filter(function (b) { return b.Status !== 'cancelled' && keys[b.ProjectKey]; }).sort(function (a, b) { return String(b.StartDate).localeCompare(String(a.StartDate)); }).slice(0, 60).map(function (b) {
+    var batches = db.all('Batches').filter(function (b) { return b.Status !== 'cancelled' && keys[b.ProjectKey]; }).sort(function (a, b) { return String(b.StartDate).localeCompare(String(a.StartDate)); }).slice(0, 200).map(function (b) {
       var o = omit(b, ['Location', 'Note', 'CreatedBy', 'CreatedAt', 'UpdatedAt', 'HarvestNote']), st = batchStock(b, allReq, allUse);
       o.Stock = st; o.Checks = allChk.filter(function (c) { return c.BatchID === b.BatchID; }).length;
       o.LastCheck = allChk.filter(function (c) { return c.BatchID === b.BatchID; }).reduce(function (m, c) { return String(c.CheckDate) > m ? String(c.CheckDate) : m; }, '');
@@ -605,7 +627,7 @@ var Core = (function () {
       return { CheckID: c.CheckID, BatchID: c.BatchID, CheckDate: c.CheckDate, Temp: num(c.Temp) || '', Reading: num(c.Reading) || '', ReadingType: c.ReadingType, Smell: c.Smell, Appearance: c.Appearance, Moisture: c.Moisture, Action: c.Action, Note: c.Note, By: maskName(c.By), Source: c.Source };
     });
     var out = {
-      version: VERSION, noticeVersion: NOTICE_VERSION, serverTime: stamp(ctx.env),
+      version: VERSION, noticeVersion: NOTICE_VERSION, serverTime: stamp(ctx.env), logLimit: LOG_LIMIT,
       projects: projects.map(function (p) { var o = omit(p, ['AutoApprove', 'UpdatedBy', 'LogPinHash', 'LogPinSalt']); o.HasLogPin = !!p.LogPinHash; return o; }),
       settings: Sset, targets: db.all('Targets').filter(function (t) { return keys[t.ProjectKey]; }).map(function (t) { return pick(t, ['ProjectKey', 'Year', 'Month', 'Value']); }),   // ไม่ส่งชื่อผู้แก้ไขออกหน้าสาธารณะ
       deptTargets: db.all('DeptTargets').filter(function (t) { return keys[t.ProjectKey] && num(t.Value) > 0; }).map(function (t) { var d = deptById[t.DepartmentID]; return { ProjectKey: t.ProjectKey, Dept: d ? d.DepartmentName : t.DeptName, Year: num(t.Year), Value: num(t.Value) }; }),
@@ -790,8 +812,10 @@ var Core = (function () {
     ctx.actor = 'ผู้ขอ'; audit(ctx, 'request-cancel', id, ''); invalidate(ctx); return { ok: 1 };
   } };
 
+  /** ช่วงเดือนที่ผู้ดูแลเลือก (p.from / p.to = yyyymm) — ไม่ส่งมา = ทุกช่วงเวลา */
+  function inPeriod(p, ym) { return !(num(p.from) && ym < num(p.from)) && !(num(p.to) && ym > num(p.to)); }
   H.listRequests = { auth: 'viewer', fn: function (ctx, p) {
-    return ctx.db.all('Requests').filter(function (r) { return (!p.status || r.Status === p.status) && (!p.project || r.ProjectKey === p.project); })
+    return ctx.db.all('Requests').filter(function (r) { return (!p.status || r.Status === p.status) && (!p.project || r.ProjectKey === p.project) && inPeriod(p, ymOf(r.CreatedAt)); })
       .sort(function (a, b) { return String(b.CreatedAt).localeCompare(String(a.CreatedAt)); }).slice(0, 1000);
   } };
 
@@ -887,9 +911,9 @@ var Core = (function () {
     else if (!num(it.UnitValue) && uv > 0) { ctx.db.update('ShareItems', 'ItemID', it.ItemID, { UnitValue: uv }); it.UnitValue = uv; }
     shareMove(ctx, it, 'in', num(rec.Qty), { dept: rec.DeptName || rec.SubmitterName, ref: rec.RecordID, note: 'รับเข้าจากข้อเสนอแบ่งปัน', by: ctx.user ? ctx.user.name : '', date: rec.Date });
   }
-  H.listShare = { auth: 'viewer', fn: function (ctx) {
+  H.listShare = { auth: 'viewer', fn: function (ctx, p) {
     return { items: ctx.db.all('ShareItems').sort(function (a, b) { return String(a.Category).localeCompare(String(b.Category)) || String(a.Name).localeCompare(String(b.Name)); }),
-      ledger: ctx.db.all('ShareLedger').sort(function (a, b) { return String(b.Date).localeCompare(String(a.Date)) || String(b.CreatedAt).localeCompare(String(a.CreatedAt)); }).slice(0, 300) };
+      ledger: ctx.db.all('ShareLedger').filter(function (l) { return inPeriod(p, ymOf(l.Date)); }).sort(function (a, b) { return String(b.Date).localeCompare(String(a.Date)) || String(b.CreatedAt).localeCompare(String(a.CreatedAt)); }).slice(0, p.from ? 2000 : 300) };
   } };
   H.saveShareItem = { auth: 'editor', fn: function (ctx, p) {
     var d = p.item || {}, name = str(d.Name, 160), unit = str(d.Unit, 20);
@@ -1130,6 +1154,7 @@ var Core = (function () {
     var rows = ctx.db.all('Records').filter(function (r) {
       if (p.project && r.ProjectKey !== p.project) return false;
       if (p.status && r.Status !== p.status) return false;
+      if (!inPeriod(p, num(r.Year) * 100 + num(r.Month))) return false;
       if (p.year && num(r.Year) !== num(p.year)) return false;
       if (p.month && num(r.Month) !== num(p.month)) return false;
       if (p.group && r.SubmitterType !== p.group) return false;
@@ -1375,7 +1400,7 @@ var Core = (function () {
     maskName: maskName, tierOf: tierOf, TIER_LABEL: TIER_LABEL, ftfBoard: ftfBoard, batchInfo: batchInfo, batchStock: batchStock, addDays: addDays, daysBetween: daysBetween,
     goalStats: goalStats, goalSummary: goalSummary, deptGoal: deptGoal, paceStatus: paceStatus, kpiProgress: kpiProgress, plannedProgress: plannedProgress, planStats: planStats,
     targetSum: targetSum, targetOfYear: targetOfYear, targetMonthIx: targetMonthIx, targetIndex: targetIndex,
-    evalRow: evalRow, summarize: summarize, periodRange: periodRange, aggregate: aggregate, primaryUnit: primaryUnit, emptyTotals: emptyTotals,
+    evalRow: evalRow, summarize: summarize, periodRange: periodRange, ymAdd: ymAdd, ymCount: ymCount, ymOf: ymOf, ymFirstDay: ymFirstDay, ymLastDay: ymLastDay, monthsBetween: monthsBetween, previousRange: previousRange, aggregate: aggregate, primaryUnit: primaryUnit, emptyTotals: emptyTotals,
     truthy: truthy, splitList: splitList, num: num, stamp: stamp, newId: newId
   };
 })();

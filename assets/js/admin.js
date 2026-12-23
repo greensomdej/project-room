@@ -2,7 +2,7 @@
 (function (w) {
   'use strict';
   var $ = U.$, $$ = U.$$, esc = U.esc, nf = U.n, auto = U.auto;
-  var A = { user: null, ov: null, ovAt: 0, rf: { status: 'pending', project: '', year: '', group: '', q: '', page: 1 }, view: null, parts: [], q: {}, tab: {} };
+  var A = { user: null, ov: null, ovAt: 0, rf: { status: 'pending', project: '', group: '', q: '', page: 1 }, view: null, parts: [], q: {}, tab: {} };
   var RANK = { viewer: 1, editor: 2, owner: 3 }, ROLE_TH = { owner: 'เจ้าของระบบ', editor: 'ผู้ดูแล (แก้ไขได้)', viewer: 'ผู้ดูแล (ดูอย่างเดียว)' };
   var REC_ST = { pending: ['รออนุมัติ', 'warn'], approved: ['อนุมัติแล้ว', 'ok'], rejected: ['ไม่อนุมัติ', 'bad'] };
   var can = function (r) { return A.user && RANK[A.user.role] >= RANK[r]; };
@@ -51,7 +51,21 @@
   }
   var NAVS = [['ภาพรวม', [['dashboard', 'ภาพรวม']]], ['งานประจำ', [['approvals', 'รออนุมัติ'], ['requests', 'คำขอรับผลิตภัณฑ์ / เบิกของ'], ['sales', 'รอบจำหน่าย / ส่งมอบ'], ['share', 'คลังแบ่งปัน'], ['batches', 'รอบหมัก EM / ปุ๋ย'], ['grid', 'กรอกตารางรายเดือน'], ['records', 'ข้อมูลที่บันทึก'], ['members', 'สมาชิก (ประชาชน/บริษัท)'], ['inquiries', 'ข้อความสอบถาม']]], ['จัดการโครงการ', [['exec', 'สรุปผู้บริหาร (สไลด์ 16:9)'], ['projects', 'โครงการย่อย & เป้าหมาย'], ['initiatives', 'โครงการหลัก (ติดตาม)'], ['departments', 'หน่วยงาน & PIN']]], ['ระบบ', [['settings', 'ค่า GHG & ตั้งค่า'], ['admins', 'ผู้ดูแลระบบ'], ['audit', 'บันทึกกิจกรรม']]]];
   var TITLES = { exec: 'สรุปผู้บริหาร (สไลด์ 16:9)', dashboard: 'ภาพรวมระบบ', approvals: 'รออนุมัติ', requests: 'คำขอรับผลิตภัณฑ์ / เบิกของแบ่งปัน', sales: 'รอบจำหน่าย / ส่งมอบ', share: 'คลังแบ่งปัน', batches: 'รอบหมัก EM / ปุ๋ยหมัก', grid: 'กรอกตาราง หน่วยงาน × เดือน', records: 'ข้อมูลที่บันทึก', members: 'สมาชิก', inquiries: 'ข้อความสอบถาม', projects: 'โครงการย่อย & เป้าหมาย', initiatives: 'โครงการหลัก (ติดตามความก้าวหน้า)', departments: 'หน่วยงาน & PIN', settings: 'ค่า GHG & การตั้งค่า', admins: 'ผู้ดูแลระบบ', audit: 'บันทึกกิจกรรม' };
+  /* ----------------------------- ช่วงเวลา (ใช้ตัวเลือกเดียวกับหน้าเว็บ ค่าเริ่มต้นของตารางคือทุกช่วงเวลา) ----------------------------- */
+  function rg() { return App.H.listRange(); }
+  function perBar() { return App.H.periodBar({ list: true, cls: 'no-print' }); }
+  function inPer(date) { var r = rg(), v = Core.ymOf(date); return !r || (v >= r.from && v <= r.to); }
+  /** พารามิเตอร์ช่วงเดือนที่ส่งให้เซิร์ฟเวอร์ */
+  function perArg(o) { var r = rg(); return r ? Object.assign(o, { from: r.from, to: r.to }) : o; }
+  function perName() { return rg() ? App.H.periodLabel() : 'ทุกช่วงเวลา'; }
+  /** เตือนว่ามีงานค้างนอกช่วงที่กรอง และเตือนเมื่อเซิร์ฟเวอร์รุ่นเดิมยังกรองช่วงเดือนไม่ได้ */
+  function perNote(pending, needServer) {
+    if (!rg()) return '';
+    return (needServer && !A.app.boot.logLimit ? '<div class="alert warn small" style="margin-top:.8rem">เซิร์ฟเวอร์ยังเป็นรุ่นเดิม จึงยังกรองตารางนี้ตามช่วงเดือนไม่ได้ — อัปเดตไฟล์ Core ใน Apps Script แล้ว Deploy เวอร์ชันใหม่</div>' : '') +
+      (pending ? '<div class="small muted" style="margin-top:.6rem">⏳ รออนุมัติ/พิจารณาทั้งระบบ ' + nf(pending) + ' รายการ (ทุกช่วงเวลา) — ตารางนี้แสดงเฉพาะ ' + perName() + '</div>' : '');
+  }
   function shell(page) {
+    if (page !== 'records') A.qh = null;
     var pend = A.ov.pending, badge = { approvals: pend.records, requests: pend.requests, members: pend.members, inquiries: pend.inquiries };
     var side = NAVS.map(function (g) { return '<div class="grp">' + g[0] + '</div>' + g[1].filter(function (n) { return n[0] !== 'admins' || can('owner'); }).map(function (n) { return '<a href="#/admin/' + n[0] + '" class="' + (page === n[0] ? 'active' : '') + '">' + ico(n[0]) + ' ' + n[1] + (badge[n[0]] ? '<span class="cnt">' + badge[n[0]] + '</span>' : '') + '</a>'; }).join(''); }).join('');
     A.view.innerHTML = '<div class="adm"><aside class="adm-side" id="adm-side"><div class="brand"><span class="brand-mark">' + leaf(22) + '</span><span>ผู้ดูแลระบบ<small>' + esc(A.app.boot.settings.HospitalName) + '</small></span></div>' + side +
@@ -76,28 +90,28 @@
   /* ----------------------------- ภาพรวม ----------------------------- */
   var PAGES = {};
   PAGES.dashboard = function () {
-    var o = A.ov, set = o.settings, cy = U.todayBkk().getUTCFullYear(), r = Core.periodRange('calendar', cy);
-    var s = Core.summarize(o.agg, o.projects, set, r), c = U.co2(s.total.co2), months = []; for (var m = 1; m <= 12; m++) months.push(m);
+    var o = A.ov, set = o.settings, H = App.H, pl = H.periodLabel(), months = H.monthsOfRange(), ps = H.prevSum({}, o.projects);
+    var s = Core.summarize(o.agg, o.projects, set, H.range()), c = U.co2(s.total.co2), mn = function (i) { return Trace.month(months[i].y, months[i].m); };
     var withCo2 = o.projects.filter(function (p) { return s.byProject[p.ProjectKey].co2 > 0; });
-    var chart = Charts.bars({ labels: months.map(function (m) { return U.MSHORT[m - 1]; }), stacked: true, unit: 'kgCO₂e', src: function (i) { return U.Src.add(function () { return Trace.co2Spec({ title: 'ก๊าซเรือนกระจกที่ลดได้ · ' + Trace.month(cy, months[i]), bucket: Trace.mb(s, cy, months[i]), projects: o.projects, set: set, period: Trace.month(cy, months[i]) }); }); }, series: withCo2.map(function (p) { return { name: p.Label, color: p.Color, values: months.map(function (m) { var b = s.byMonth[cy + '-' + m]; return b && b.byProject[p.ProjectKey] ? b.byProject[p.ProjectKey].co2 : 0; }) }; }), height: 240 });
+    var chart = Charts.bars({ labels: H.mLabels(months), stacked: true, unit: 'kgCO₂e', src: function (i) { return U.Src.add(function () { return Trace.co2Spec({ title: 'ก๊าซเรือนกระจกที่ลดได้ · ' + mn(i), bucket: Trace.mb(s, months[i].y, months[i].m), projects: o.projects, set: set, period: mn(i) }); }); }, series: withCo2.map(function (p) { return { name: p.Label, color: p.Color, values: months.map(function (x) { var b = s.byMonth[x.y + '-' + x.m]; return b && b.byProject[p.ProjectKey] ? b.byProject[p.ProjectKey].co2 : 0; }) }; }), height: 240 });
     var latest = o.latestPending.map(function (x) { var p = proj(x.ProjectKey) || {}; return '<tr><td>' + esc((p.Emoji || '') + ' ' + (p.Label || x.ProjectKey)) + '</td><td>' + esc(x.SubmitterName || '-') + '<div class="small muted">' + GL[x.SubmitterType] + '</div></td><td class="r num">' + auto(x.Qty) + ' ' + esc(x.Unit) + '</td><td class="r"><button class="btn sm primary" data-q="approved" data-id="' + x.RecordID + '">อนุมัติ</button></td></tr>'; });
     var TS = { 'ข้อมูลรออนุมัติ': 'นับรายการข้อมูลโครงการที่ส่งเข้ามาและสถานะ "รออนุมัติ" ทุกโครงการ', 'ใบสมัครสมาชิกรอตรวจ': 'นับใบสมัครของประชาชน/บริษัทที่สถานะ "รอตรวจ"', 'คำขอรับผลิตภัณฑ์รอพิจารณา': 'นับคำขอรับน้ำยา EM/ปุ๋ยหมัก/เบิกของแบ่งปันที่สถานะ "รอพิจารณา"', 'ข้อความรอตอบ': 'นับข้อความจากหน้าติดต่อที่ยังไม่ถูกทำเครื่องหมายว่าตอบแล้ว', 'รายการข้อมูลทั้งหมด': 'นับทุกรายการข้อมูลโครงการในระบบ ทุกสถานะ (รออนุมัติ อนุมัติ ปฏิเสธ) ทุกปี' };
     var tile = function (l, v, ic, href, color) { return '<a class="kpi tilt"' + U.Src.attr(function () { return { title: l, value: String(v), steps: [TS[l] || '', 'กดตามปกติ (ปิดโหมดที่มาตัวเลข) เพื่อไปหน้ารายการ'], link: [href, 'ไปที่รายการ'] }; }) + ' href="' + href + '" style="--c:' + color + ';color:inherit"><div class="ico">' + ic + '</div><div class="v">' + v + '</div><div class="l">' + l + '</div></a>'; };
     var alerts = (o.alerts || []).map(function (a) { return '<div class="alert warn" style="margin-bottom:.8rem">⚠️ <b>' + esc(a.label) + '</b> — ' + esc(a.text) + ' · <a href="#/admin/sales">บันทึกรอบส่ง</a></div>'; }).join('');
-    var gm = months.map(function (m) { return { y: cy, m: m }; }), now = U.todayBkk(), goals = o.projects.filter(function (p) { return Core.truthy(p.Visible); }).map(function (p) { return { p: p, g: goalOf(p, s, gm, now) }; });
+    var gm = months, now = U.todayBkk(), goals = o.projects.filter(function (p) { return Core.truthy(p.Visible); }).map(function (p) { return { p: p, g: goalOf(p, s, gm, now) }; });
     var bad = goals.filter(function (x) { return x.g && x.g.status === 'behind'; }), unset = goals.filter(function (x) { return !x.g; });
     var iniBad = (A.app.boot.initiatives || []).filter(function (i) { var g = !Number(i.IsArchived) && U.Ini.plan(i); return g && g.status === 'behind'; });
-    if (bad.length) alerts += '<div class="alert bad" style="margin-bottom:.8rem">📉 <b>ต่ำกว่าเป้าสะสม ' + bad.length + ' โครงการ:</b> ' + bad.map(function (x) { return esc(x.p.Label) + ' (' + U.pct(x.g.pct) + ')'; }).join(', ') + '</div>';
-    if (iniBad.length) alerts += '<div class="alert warn" style="margin-bottom:.8rem">📌 <b>โครงการหลักช้ากว่าแผน ' + iniBad.length + ' โครงการ</b> · <a href="#/admin/initiatives">ดูรายการ</a></div>';
-    if (unset.length) alerts += '<div class="alert info" style="margin-bottom:.8rem">🎯 <b>ยังไม่ตั้งเป้าปี พ.ศ. ' + U.be(cy) + ':</b> ' + unset.map(function (x) { return esc(x.p.Label); }).join(', ') + ' · <a href="#/admin/projects?tab=all">ตั้งเป้าหมาย</a></div>';
+    if (bad.length) alerts += '<div class="alert bad" style="margin-bottom:.8rem">📉 <b>ต่ำกว่าเป้าสะสม ' + bad.length + ' โครงการ</b> (' + pl + '): ' + bad.map(function (x) { return esc(x.p.Label) + ' (' + U.pct(x.g.pct) + ')'; }).join(', ') + '</div>';
+    if (iniBad.length) alerts += '<div class="alert warn" style="margin-bottom:.8rem">📌 <b>โครงการหลักช้ากว่าแผน ณ วันนี้ ' + iniBad.length + ' โครงการ</b> · <a href="#/admin/initiatives">ดูรายการ</a></div>';
+    if (unset.length) alerts += '<div class="alert info" style="margin-bottom:.8rem">🎯 <b>ยังไม่ตั้งเป้าในช่วง ' + pl + ':</b> ' + unset.map(function (x) { return esc(x.p.Label); }).join(', ') + ' · <a href="#/admin/projects?tab=all">ตั้งเป้าหมาย</a></div>';
     var gr = Core.goalSummary(goals.map(function (x) { return x.g; })), goalRows = goals.slice().sort(function (a, b) { return (a.g && a.g.pct != null ? a.g.pct : 1e9) - (b.g && b.g.pct != null ? b.g.pct : 1e9); }).map(function (x) {
       var p = x.p, g = x.g, u = esc(Core.primaryUnit(p)), nm = '<td><a href="#/project/' + p.ProjectKey + '">' + esc(p.Emoji + ' ' + p.Label) + '</a></td>'; if (!g) return '<tr>' + nm + '<td class="r num">' + auto(s.byProject[p.ProjectKey].q) + ' <small class="muted">' + u + '</small></td><td colspan="4" class="small muted">ยังไม่ได้ตั้งเป้าหมาย</td></tr>';
       var st = App.H.goalSt(g);
       return '<tr>' + nm + '<td class="r num">' + auto(g.actual) + ' <small class="muted">' + u + '</small></td><td class="r num">' + auto(g.targetToDate) + '</td><td style="min-width:140px">' + (g.pct == null ? '<span class="small muted">ยังไม่ถึงกำหนด</span>' : '<div class="bar" style="--c:' + esc(p.Color) + '"><i style="width:' + Math.min(100, g.pct * 100) + '%"></i></div><b class="small num">' + U.pct(g.pct, 1) + '</b>' + (g.skipped ? '<div class="small muted">⚠️ ' + App.H.skipNote(g) + '</div>' : '')) + '</td><td class="r num">' + auto(g.target) + ' <small class="muted">(' + U.pct(g.pctYear) + ')</small></td><td><span class="chip ' + st[1] + '">' + st[0] + '</span></td></tr>';
     });
-    var goalCard = '<div class="card" style="margin-top:1.1rem"><div class="toolbar"><h3 style="margin:0">ร้อยละเทียบเป้าหมายสะสม ปี พ.ศ. ' + U.be(cy) + (gr.due ? ' — ถึงเป้า ' + gr.met + ' จาก ' + gr.due + ' โครงการ (' + U.pct(gr.pct) + ')' : '') + '</h3><span class="grow"></span><a class="btn sm" href="#/admin/projects?tab=all">🎯 ตั้งเป้าหมาย</a></div>' + table(['โครงการ', '>ผลจริงสะสม', '>เป้าสะสมถึง ' + U.MSHORT[now.getUTCMonth()], 'ร้อยละ', '>เป้าทั้งปี', 'สถานะ'], goalRows) + '</div>';
-    body().innerHTML = alerts + '<div class="grid g4" style="grid-template-columns:repeat(auto-fit,minmax(200px,1fr))">' + tile('ข้อมูลรออนุมัติ', o.pending.records, '⏳', '#/admin/approvals', '#f59e0b') + tile('ใบสมัครสมาชิกรอตรวจ', o.pending.members, '👥', '#/admin/members', '#2563eb') + tile('คำขอรับผลิตภัณฑ์รอพิจารณา', o.pending.requests, '🧴', '#/admin/requests', '#0d9488') + tile('ข้อความรอตอบ', o.pending.inquiries, '💬', '#/admin/inquiries', '#7c3aed') + tile('รายการข้อมูลทั้งหมด', nf(o.totalRecords), '🗂️', '#/admin/records?status=', '#10b981') + '</div>' + goalCard +
-      '<div class="grid g-split" style="margin-top:1.1rem"><div class="card"><h3>ก๊าซเรือนกระจกที่ลดได้ ปี พ.ศ. ' + U.be(cy) + ' — รวม <b>' + c.t + ' ' + c.u + '</b></h3>' + chart + '</div><div class="card"><h3>รออนุมัติล่าสุด</h3>' + table(['โครงการ', 'ผู้ส่ง', '>ปริมาณ', ''], latest, 'ไม่มีรายการรออนุมัติ 🎉') + '</div></div>' +
+    var goalCard = '<div class="card" style="margin-top:1.1rem"><div class="toolbar"><h3 style="margin:0">ร้อยละเทียบเป้าหมายสะสม · ' + pl + (gr.due ? ' — ถึงเป้า ' + gr.met + ' จาก ' + gr.due + ' โครงการ (' + U.pct(gr.pct) + ')' : '') + '</h3><span class="grow"></span><a class="btn sm" href="#/admin/projects?tab=all">🎯 ตั้งเป้าหมาย</a></div>' + table(['โครงการ', '>ผลจริงสะสม', '>' + ((goals.filter(function (x) { return x.g; })[0] || {}).g ? H.goalRef(goals.filter(function (x) { return x.g; })[0].g) : 'เป้าสะสม'), 'ร้อยละ', '>เป้าทั้งช่วง', 'สถานะ'], goalRows) + '</div>';
+    body().innerHTML = '<div class="card" style="margin-bottom:1rem">' + H.periodBar() + '<div class="small muted" style="margin-top:.5rem">มีผลกับกราฟและตารางเป้าหมาย · จำนวนงานรอดำเนินการเป็นยอดปัจจุบันเสมอ</div></div>' + alerts + '<div class="grid g4" style="grid-template-columns:repeat(auto-fit,minmax(200px,1fr))">' + tile('ข้อมูลรออนุมัติ', o.pending.records, '⏳', '#/admin/approvals', '#f59e0b') + tile('ใบสมัครสมาชิกรอตรวจ', o.pending.members, '👥', '#/admin/members', '#2563eb') + tile('คำขอรับผลิตภัณฑ์รอพิจารณา', o.pending.requests, '🧴', '#/admin/requests', '#0d9488') + tile('ข้อความรอตอบ', o.pending.inquiries, '💬', '#/admin/inquiries', '#7c3aed') + tile('รายการข้อมูลทั้งหมด', nf(o.totalRecords), '🗂️', '#/admin/records?status=', '#10b981') + '</div>' + goalCard +
+      '<div class="grid g-split" style="margin-top:1.1rem"><div class="card"><h3 style="margin-bottom:.2rem">ก๊าซเรือนกระจกที่ลดได้ — รวม <b>' + c.t + ' ' + c.u + '</b></h3><div class="small muted">' + pl + '</div>' + H.deltaLine(s.total.co2, ps, function (x) { return x.total.co2; }) + (ps ? '<div class="small muted">' + H.cmpNote(ps) + '</div>' : '') + chart + '</div><div class="card"><h3>รออนุมัติล่าสุด</h3>' + table(['โครงการ', 'ผู้ส่ง', '>ปริมาณ', ''], latest, 'ไม่มีรายการรออนุมัติ 🎉') + '</div></div>' +
       '<div class="card" style="margin-top:1.1rem"><h3>กิจกรรมล่าสุดในระบบ</h3>' + table(['เวลา', 'ผู้ใช้', 'การกระทำ', 'รายละเอียด'], o.audit.map(function (a) { return '<tr><td class="small">' + U.dt(a.Time) + '</td><td>' + esc(a.Actor) + '</td><td><code>' + esc(a.Action) + '</code></td><td class="small">' + esc(a.Target) + ' ' + esc(a.Detail) + '</td></tr>'; })) + '</div>';
     body().onclick = function (e) { var b = e.target.closest('[data-q]'); if (!b || !can('editor')) return; call('reviewRecords', { ids: [b.dataset.id], decision: b.dataset.q }).then(function () { U.toast('อนุมัติแล้ว'); App.refreshData().then(function () { refresh(); }); }).catch(fail); };
     if (!can('editor')) $$('[data-q]').forEach(function (b) { b.remove(); });
@@ -105,18 +119,18 @@
 
   /* ----------------------------- ข้อมูลที่บันทึก / รออนุมัติ ----------------------------- */
   PAGES.approvals = function () { A.rf.status = 'pending'; A.rf.page = 1; recordsPage(true); };
-  PAGES.records = function () { if (A.q.status != null) A.rf.status = A.q.status; recordsPage(false); };
+  PAGES.records = function () { if (A.q.status != null && A.qh !== location.hash) A.rf.status = A.q.status; A.qh = location.hash; recordsPage(false); };
   function recordsPage(approvals) {
-    var f = A.rf, ed = can('editor');
+    var f = A.rf, ed = can('editor'), rk = JSON.stringify(rg()); if (f.rk !== rk) { f.rk = rk; f.page = 1; }
     actions((ed ? '<button class="btn primary" id="r-add">＋ เพิ่มข้อมูล</button>' : '') + '<button class="btn" id="r-csv">⬇️ ส่งออก CSV</button>');
     body().innerHTML = '<div class="card"><div class="toolbar" id="r-filters">' +
       (approvals ? '' : '<select class="input" id="rf-status" style="width:auto"><option value="">ทุกสถานะ</option>' + Object.keys(REC_ST).map(function (k) { return '<option value="' + k + '"' + (f.status === k ? ' selected' : '') + '>' + REC_ST[k][0] + '</option>'; }).join('') + '</select>') +
       '<select class="input" id="rf-project" style="width:auto"><option value="">ทุกโครงการ</option>' + projects().map(function (p) { return '<option value="' + p.ProjectKey + '"' + (f.project === p.ProjectKey ? ' selected' : '') + '>' + esc(p.Label) + '</option>'; }).join('') + '</select>' +
       '<select class="input" id="rf-group" style="width:auto"><option value="">ทุกกลุ่ม</option>' + Core.GROUPS.map(function (g) { return '<option value="' + g + '"' + (f.group === g ? ' selected' : '') + '>' + GL[g] + '</option>'; }).join('') + '</select>' +
-      '<input class="input" id="rf-year" type="number" placeholder="ปี ค.ศ." style="width:110px" value="' + esc(f.year) + '"><input class="input grow" id="rf-q" placeholder="ค้นหา ชื่อ/หน่วยงาน/รหัส/หมายเหตุ" value="' + esc(f.q) + '"></div></div>' +
+      '<input class="input grow" id="rf-q" placeholder="ค้นหา ชื่อ/หน่วยงาน/รหัส/หมายเหตุ" value="' + esc(f.q) + '"></div><div style="margin-top:.6rem">' + perBar() + '</div>' + perNote(approvals ? A.ov.pending.records : 0, true) + '</div>' +
       (ed ? '<div class="toolbar no-print" id="r-bulk" style="margin:.8rem 0"><span class="small muted" id="r-sel">เลือก 0 รายการ</span><button class="btn sm primary" data-bulk="approved">✓ อนุมัติ</button><button class="btn sm" data-bulk="rejected">✕ ไม่อนุมัติ</button><button class="btn sm danger" data-bulk="delete">🗑 ลบ</button></div>' : '<div style="height:.8rem"></div>') + '<div id="r-table"><div class="skeleton"></div></div>';
     var load = function () {
-      call('listRecords', { project: f.project, status: f.status, group: f.group, year: f.year, q: f.q, page: f.page, pageSize: 40 }).then(function (r) {
+      call('listRecords', perArg({ project: f.project, status: f.status, group: f.group, q: f.q, page: f.page, pageSize: 40 })).then(function (r) {
         var pages = Math.max(1, Math.ceil(r.total / 40));
         $('#r-table').innerHTML = '<div class="tbl-wrap"><table class="tbl"><thead><tr>' + (ed ? '<th><input type="checkbox" id="r-all" aria-label="เลือกทั้งหมด"></th>' : '') + '<th>ส่งเมื่อ</th><th>โครงการ</th><th>ช่วงเวลา</th><th>ผู้ส่ง</th><th class="r">ปริมาณ</th><th class="r">มูลค่า</th><th>สถานะ</th><th></th></tr></thead><tbody>' +
           (r.rows.map(function (x) {
@@ -130,7 +144,7 @@
     load();
     var dq = U.debounce(function () { f.q = $('#rf-q').value; f.page = 1; load(); }, 300);
     $('#r-filters').oninput = function (e) { if (e.target.id === 'rf-q') dq(); };
-    $('#r-filters').onchange = function (e) { var m = { 'rf-status': 'status', 'rf-project': 'project', 'rf-group': 'group', 'rf-year': 'year' }[e.target.id]; if (m) { f[m] = e.target.value; f.page = 1; load(); } };
+    $('#r-filters').onchange = function (e) { var m = { 'rf-status': 'status', 'rf-project': 'project', 'rf-group': 'group' }[e.target.id]; if (m) { f[m] = e.target.value; f.page = 1; load(); } };
     body().onclick = function (e) {
       var t = e.target;
       if (t.id === 'r-all') { $$('.r-chk').forEach(function (c) { c.checked = t.checked; }); selCount(); return; }
@@ -148,10 +162,10 @@
     };
     $('#r-add') && ($('#r-add').onclick = function () { recordModal(null); });
     $('#r-csv').onclick = function () {
-      call('listRecords', { project: f.project, status: f.status, group: f.group, year: f.year, q: f.q, all: true, pageSize: 20000 }).then(function (r) {
+      call('listRecords', perArg({ project: f.project, status: f.status, group: f.group, q: f.q, all: true, pageSize: 20000 })).then(function (r) {
         var rows = [['รหัส', 'วันที่', 'ปี', 'เดือน', 'โครงการ', 'ประเภท', 'กลุ่มผู้ส่ง', 'ผู้ส่ง', 'หน่วยงาน', 'รายการ', 'หมวด', 'ปริมาณ', 'หน่วย', 'ปริมาณ2', 'มูลค่า', 'หมายเหตุ', 'สถานะ', 'ส่งเมื่อ']];
         r.rows.forEach(function (x) { rows.push([x.RecordID, x.Date, x.Year, x.Month, (proj(x.ProjectKey) || {}).Label || x.ProjectKey, x.Kind, GL[x.SubmitterType], x.SubmitterName, x.DeptName, x.Item, x.Category, x.Qty, x.Unit, x.Qty2, x.Amount, x.Note, (REC_ST[x.Status] || [x.Status])[0], x.CreatedAt]); });
-        U.csv('records_' + new Date().toISOString().slice(0, 10) + '.csv', rows);
+        U.csv('records_' + (rg() ? App.H.periodSlug() + '_' : '') + new Date().toISOString().slice(0, 10) + '.csv', rows);
       }).catch(fail);
     };
   }
@@ -364,21 +378,50 @@
       };
     }).catch(fail);
   };
+  /* ----------------------------- คำขอรับผลิตภัณฑ์ / เบิกของแบ่งปัน ----------------------------- */
+  var RQ_ST = { pending: ['รอพิจารณา', 'warn'], approved: ['อนุมัติ — รอแจ้งวันรับ', 'info'], ready: ['พร้อมให้รับ', 'ok'], received: ['ส่งมอบแล้ว', 'ok'], rejected: ['ไม่อนุมัติ', 'bad'], cancelled: ['ยกเลิก', ''] };
+  PAGES.requests = function () {
+    var ed = can('editor'), st = A.tab.rq || (A.tab.rq = { project: '', status: '' }), rp = projects().filter(function (p) { return Core.truthy(p.Requestable); });
+    var opt = function (v, t, cur) { return '<option value="' + esc(v) + '"' + (v === cur ? ' selected' : '') + '>' + esc(t) + '</option>'; };
+    actions('<button class="btn" id="rq-csv">⬇️ ส่งออก CSV</button>');
+    call('listRequests', perArg({ project: st.project, status: st.status })).then(function (all) {
+      var rows = all.filter(function (r) { return inPer(r.CreatedAt); }), nm = function (r) { var p = proj(r.ProjectKey) || { Label: r.ProjectKey, Emoji: '' }; return p.Emoji + ' ' + p.Label; };
+      body().innerHTML = '<div class="card"><div class="toolbar" id="rq-f"><select class="input" id="rq-st" aria-label="สถานะ" style="width:auto">' + opt('', 'ทุกสถานะ', st.status) + Object.keys(RQ_ST).map(function (k) { return opt(k, RQ_ST[k][0], st.status); }).join('') + '</select><select class="input" id="rq-p" aria-label="โครงการ" style="width:auto">' + opt('', 'ทุกโครงการ', st.project) + rp.map(function (p) { return opt(p.ProjectKey, p.Emoji + ' ' + p.Label, st.project); }).join('') + '</select><span class="grow"></span><span class="small muted">' + nf(rows.length) + ' คำขอ · นับตามวันที่ส่งคำขอ</span></div><div style="margin-top:.6rem">' + perBar() + '</div>' + perNote(A.ov.pending.requests) + '</div><br>' +
+        table(['ส่งเมื่อ', 'โครงการ', 'ผู้ขอ', '>จำนวน', 'วัตถุประสงค์', 'สถานะ', ''], rows.map(function (r) {
+          var open = ['pending', 'approved', 'ready'].indexOf(r.Status) >= 0;
+          return '<tr><td class="small">' + U.dt(r.CreatedAt) + '<div class="muted">' + esc(r.RequestID) + '</div></td><td>' + esc(nm(r)) + '</td><td>' + esc(r.Name) + (r.Org && r.Org !== r.Name ? '<div class="small muted">' + esc(r.Org) + '</div>' : '') + '<div class="small muted">' + esc(GL[r.Group] || r.Group) + ' · โทร ' + esc(r.Phone) + '</div></td><td class="r num">' + auto(r.Qty) + ' ' + esc(r.Unit) + (Number(r.ConfirmedQty) ? '<div class="small muted">ส่งมอบ ' + auto(r.ConfirmedQty) + '</div>' : '') + '</td><td class="small">' + esc(r.Purpose) + (r.Place ? '<div class="muted">' + esc(r.Place) + '</div>' : '') + (r.WantedDate ? '<div class="muted">ต้องการวันที่ ' + U.dateTH(r.WantedDate) + '</div>' : '') + (r.Note ? '<div class="muted">' + esc(r.Note) + '</div>' : '') + '</td><td>' + chip(r.Status, RQ_ST) + (r.AdminNote ? '<div class="small muted">' + esc(r.AdminNote) + '</div>' : '') + '</td><td class="r">' + (ed && open ? '<button class="btn sm primary" data-rq="' + esc(r.RequestID) + '">ดำเนินการ</button>' : '') + '</td></tr>';
+        }), 'ไม่มีคำขอในช่วงนี้');
+      $('#rq-f').onchange = function (e) { if (e.target.id === 'rq-st') st.status = e.target.value; else if (e.target.id === 'rq-p') st.project = e.target.value; else return; PAGES.requests(); };
+      $('#rq-csv').onclick = function () { U.csv('requests_' + (rg() ? App.H.periodSlug() : 'all') + '.csv', [['รหัส', 'ส่งเมื่อ', 'โครงการ', 'กลุ่ม', 'ผู้ขอ', 'หน่วยงาน/บริษัท', 'โทร', 'จำนวน', 'หน่วย', 'วัตถุประสงค์', 'สถานที่', 'วันที่ต้องการ', 'สถานะ', 'จำนวนที่ส่งมอบ', 'หมายเหตุผู้ดูแล', 'ดำเนินการเมื่อ']].concat(rows.map(function (r) { return [r.RequestID, r.CreatedAt, (proj(r.ProjectKey) || {}).Label || r.ProjectKey, GL[r.Group] || r.Group, r.Name, r.Org, r.Phone, r.Qty, r.Unit, r.Purpose, r.Place, r.WantedDate, (RQ_ST[r.Status] || [r.Status])[0], r.ConfirmedQty, r.AdminNote, r.AdminAt]; }))); };
+      body().onclick = function (e) {
+        var b = e.target.closest('[data-rq]'); if (!b) return; var r = rows.filter(function (x) { return x.RequestID === b.dataset.rq; })[0], p = proj(r.ProjectKey) || {}, bat = !r.ItemID && (p.Metric === 'food' || p.Metric === 'leaf');
+        (bat ? call('listBatches', { project: r.ProjectKey }) : Promise.resolve({ batches: [] })).then(function (d) {
+          var bs = d.batches.filter(function (x) { return x.Status === 'harvested' && x.Stock.remaining > 0; }), fit = bs.filter(function (x) { return x.Stock.remaining >= Number(r.Qty); })[0], next = { pending: 'approved', approved: 'ready', ready: 'received' }[r.Status];
+          modalForm('ดำเนินการคำขอ ' + esc(r.RequestID), '<p class="small muted" style="margin:0">' + esc(nm(r)) + ' · ' + esc(r.Name) + ' · ขอ ' + auto(r.Qty) + ' ' + esc(r.Unit) + '</p>' + sel('เปลี่ยนสถานะเป็น', 'status', next, ['approved', 'ready', 'received', 'rejected', 'cancelled'].map(function (k) { return [k, RQ_ST[k][0]]; })) +
+            '<div id="rq-rec"' + (next === 'received' ? '' : ' hidden') + '>' + fld('จำนวนที่ส่งมอบจริง (' + esc(r.Unit) + ')', 'confirmedQty', r.Qty, 'type="number" min="0" step="any"') + (bat ? sel('ตัดสต็อกจากรอบหมัก', 'batchId', fit ? fit.BatchID : '', [['', '— ไม่ตัดสต็อก —']].concat(bs.map(function (x) { return [x.BatchID, 'รอบที่ ' + x.BatchNo + ' (คงเหลือ ' + nf(x.Stock.remaining, 1) + ' ' + x.YieldUnit + ')']; }))) : '') + (r.ItemID ? '<div class="alert info small">เมื่อบันทึกว่าส่งมอบแล้ว ระบบจะตัดยอดของในคลังแบ่งปันให้อัตโนมัติ</div>' : '') + '</div>' + fld('หมายเหตุถึงผู้ขอ', 'note', r.AdminNote, 'maxlength="300"', '<div class="hint">ผู้ขอเห็นข้อความนี้เมื่อตรวจสถานะ เช่น วันและสถานที่รับ</div>'),
+            function (f) { var x = formData(f); x.id = r.RequestID; if (x.status !== 'received') { delete x.confirmedQty; delete x.batchId; } return call('reviewRequest', x).then(function () { U.toast('บันทึกแล้ว'); App.refreshData(); refresh(); }); });
+          $('#f-status').onchange = function (e) { $('#rq-rec').hidden = e.target.value !== 'received'; };
+        }).catch(fail);
+      };
+    }).catch(fail);
+  };
+
   /* ----------------------------- รอบจำหน่าย / ส่งมอบ ----------------------------- */
   PAGES.sales = function () {
     var ed = can('editor'), st = A.tab.sl || (A.tab.sl = { project: '' }), sp = projects().filter(function (p) { return ['cartridge', 'oil', 'kitchen'].indexOf(p.Metric) >= 0; });
     actions(ed ? '<button class="btn primary" id="s-add">＋ เพิ่มรอบจำหน่าย</button>' : '');
-    call('listSales', { project: st.project }).then(function (rows) {
+    call('listSales', { project: st.project }).then(function (allRows) {
+      var rows = allRows.filter(function (s) { return inPer(s.SaleDate); });
       var tot = rows.reduce(function (a, s) { return { q: a.q + Number(s.Qty), u: a.u + Number(s.QtyUnsellable), m: a.m + Number(s.Amount) }; }, { q: 0, u: 0, m: 0 });
-      body().innerHTML = '<div class="alert info small" style="margin-bottom:1rem">บันทึกแต่ละรอบที่จำหน่าย/ส่งมอบ — ระบบสร้างรายการ "รายได้" ในรายงานให้อัตโนมัติ · <b>ชื่อบุคคลธรรมดาและที่อยู่แสดงเฉพาะหน้านี้</b> หน้าสาธารณะแสดงเฉพาะชื่อร้าน/บริษัท</div><div class="card"><div class="toolbar"><select class="input" id="sl-p" style="width:auto"><option value="">ทุกโครงการ</option>' + sp.map(function (p) { return '<option value="' + p.ProjectKey + '"' + (st.project === p.ProjectKey ? ' selected' : '') + '>' + esc(p.Emoji + ' ' + p.Label) + '</option>'; }).join('') + '</select><span class="grow"></span><span class="small muted">' + rows.length + ' รอบ · จำหน่ายได้ ' + nf(tot.q) + ' · ไม่ได้ ' + nf(tot.u) + ' · รวม <b>' + nf(tot.m) + '</b> บาท</span></div></div><br>' +
+      body().innerHTML = '<div class="alert info small" style="margin-bottom:1rem">บันทึกแต่ละรอบที่จำหน่าย/ส่งมอบ — ระบบสร้างรายการ "รายได้" ในรายงานให้อัตโนมัติ · <b>ชื่อบุคคลธรรมดาและที่อยู่แสดงเฉพาะหน้านี้</b> หน้าสาธารณะแสดงเฉพาะชื่อร้าน/บริษัท</div><div class="card"><div class="toolbar"><select class="input" id="sl-p" style="width:auto"><option value="">ทุกโครงการ</option>' + sp.map(function (p) { return '<option value="' + p.ProjectKey + '"' + (st.project === p.ProjectKey ? ' selected' : '') + '>' + esc(p.Emoji + ' ' + p.Label) + '</option>'; }).join('') + '</select><span class="grow"></span><span class="small muted">' + rows.length + ' รอบ · จำหน่ายได้ ' + nf(tot.q) + ' · ไม่ได้ ' + nf(tot.u) + ' · รวม <b>' + nf(tot.m) + '</b> บาท</span></div><div style="margin-top:.6rem">' + perBar() + '</div></div><br>' +
         table(['วันที่', 'โครงการ', 'ผู้ซื้อ', '>จำหน่ายได้', '>จำหน่ายไม่ได้', '>ราคา/หน่วย', '>ยอดเงิน', ''], rows.map(function (s) {
           var p = proj(s.ProjectKey) || { Label: s.ProjectKey, Emoji: '' };
           return '<tr><td class="small">' + U.dateTH(s.SaleDate) + '</td><td>' + esc(p.Emoji + ' ' + p.Label) + '</td><td>' + (s.BuyerName ? (s.BuyerType === 'shop' ? '🏪 ' : '👤 ') + esc(s.BuyerName) + (s.Address ? '<div class="small muted">' + esc(s.Address) + '</div>' : '') + (s.Phone ? '<div class="small muted">โทร ' + esc(s.Phone) + '</div>' : '') : '<span class="muted">—</span>') + '</td><td class="r num">' + (Number(s.Qty) ? nf(s.Qty) + ' ' + esc(s.Unit) : '-') + '</td><td class="r num">' + (Number(s.QtyUnsellable) ? nf(s.QtyUnsellable) : '-') + '</td><td class="r num">' + (Number(s.UnitPrice) ? nf(s.UnitPrice, 2) : '-') + '</td><td class="r num">' + (Number(s.Amount) ? nf(s.Amount) : '-') + '</td><td class="r">' + (ed ? '<button class="btn sm" data-edit="' + s.SaleID + '">แก้ไข</button>' : '') + '</td></tr>';
-        }), 'ยังไม่มีรอบจำหน่าย');
+        }), 'ไม่มีรอบจำหน่าย (' + perName() + ')');
       $('#sl-p').onchange = function (e) { st.project = e.target.value; PAGES.sales(); };
       var open = function (s) {
         var isNew = !s; s = s || { ProjectKey: st.project || (sp[0] || {}).ProjectKey, SaleDate: U.todayBkk().toISOString().slice(0, 10), BuyerName: '', BuyerType: 'shop', Address: '', Phone: '', Qty: '', QtyUnsellable: '', UnitPrice: '', Amount: '', Note: '' };
-        var prev = {}; rows.forEach(function (r) { if (r.BuyerName && !prev[r.BuyerName]) prev[r.BuyerName] = r; });
+        var prev = {}; allRows.forEach(function (r) { if (r.BuyerName && !prev[r.BuyerName]) prev[r.BuyerName] = r; });
         var m = modalForm(isNew ? 'เพิ่มรอบจำหน่าย/ส่งมอบ' : 'แก้ไขรอบจำหน่าย',
           '<div class="row3">' + sel('โครงการ', 'ProjectKey', s.ProjectKey, sp.map(function (p) { return [p.ProjectKey, p.Emoji + ' ' + p.Label]; })) + fld('วันที่', 'SaleDate', s.SaleDate, 'type="date" required') + sel('ประเภทผู้ซื้อ', 'BuyerType', s.BuyerType, [['shop', '🏪 ร้านค้า/บริษัท (แสดงชื่อสาธารณะ)'], ['person', '👤 บุคคลธรรมดา (ซ่อนชื่อ)']]) + '</div>' +
           '<div class="row2"><div class="field"><label for="f-BuyerName">ชื่อผู้ซื้อ (ร้าน/บริษัท/บุคคล)</label><input id="f-BuyerName" name="BuyerName" list="dl-buyers" maxlength="160" value="' + esc(s.BuyerName) + '"><datalist id="dl-buyers">' + Object.keys(prev).map(function (k) { return '<option>' + esc(k) + '</option>'; }).join('') + '</datalist></div>' + fld('โทรศัพท์', 'Phone', s.Phone, 'maxlength="30"') + '</div>' +
@@ -401,7 +444,7 @@
   PAGES.share = function () {
     var ed = can('editor'), tab = A.tab.sh || 'stock', depts = (A.app.boot.departments || []).map(function (d) { return d.name; });
     actions(ed && tab === 'stock' ? '<button class="btn primary" id="sh-add">＋ เพิ่มรายการของ</button>' : '');
-    call('listShare').then(function (d) {
+    call('listShare', perArg({})).then(function (d) {
       var pendOffers = 0;
       body().innerHTML = '<div class="tabs"><button data-tab="stock" class="' + (tab === 'stock' ? 'on' : '') + '">ของในคลัง (' + d.items.length + ')</button><button data-tab="ledger" class="' + (tab === 'ledger' ? 'on' : '') + '">ประวัติรับ-จ่าย</button></div><div id="sh-body"></div>';
       var dl = '<datalist id="dl-dept">' + depts.map(function (x) { return '<option>' + esc(x) + '</option>'; }).join('') + '</datalist>';
@@ -430,9 +473,9 @@
           }
         };
       } else {
-        $('#sh-body').innerHTML = table(['วันที่', 'ประเภท', 'รายการ', '>จำนวน', 'หน่วยงาน/แหล่งที่มา', 'หมายเหตุ', 'โดย'], d.ledger.map(function (l) {
+        $('#sh-body').innerHTML = '<div class="card" style="margin-bottom:1rem">' + perBar() + '</div>' + table(['วันที่', 'ประเภท', 'รายการ', '>จำนวน', 'หน่วยงาน/แหล่งที่มา', 'หมายเหตุ', 'โดย'], d.ledger.filter(function (l) { return inPer(l.Date); }).map(function (l) {
           return '<tr><td class="small">' + U.dateTH(l.Date) + '</td><td>' + chip(l.Type, LEDGER_T) + '</td><td>' + esc(l.ItemName) + '</td><td class="r num">' + (l.Type === 'out' ? '−' : l.Type === 'in' ? '+' : (Number(l.Qty) > 0 ? '+' : '')) + auto(l.Qty) + ' ' + esc(l.Unit) + '</td><td>' + esc(l.DeptName || '-') + '</td><td class="small">' + esc(l.Note) + '</td><td class="small">' + esc(l.By) + '</td></tr>';
-        }), 'ยังไม่มีประวัติ (แสดง 300 รายการล่าสุด)');
+        }), 'ไม่มีประวัติ (' + perName() + ')') + (rg() ? '' : '<p class="small muted">แสดง 300 รายการล่าสุด — เลือกช่วงเวลาเพื่อดูรายการที่เก่ากว่า</p>');
       }
       body().firstChild.onclick = function (e) { var t = e.target.closest('[data-tab]'); if (t) { A.tab.sh = t.dataset.tab; PAGES.share(); } };
     }).catch(fail);
@@ -446,7 +489,7 @@
     var ed = can('editor'), set = A.app.boot.settings, all = projects().filter(function (p) { return Number(p.Visible); }), cur = String(set.ExecProjects || '').split(',').filter(Boolean);
     var chosen = {}; (cur.length ? cur : all.map(function (p) { return p.ProjectKey; })).forEach(function (k) { chosen[k] = 1; });
     actions('<a class="btn primary" href="#/exec" target="_blank" rel="noopener">▶ เปิดหน้าสรุปผู้บริหาร</a><button class="btn" id="ex-share">🔗 ลิงก์ / QR</button>');
-    body().innerHTML = '<div class="card" style="max-width:820px"><p class="muted small" style="margin-top:0">เลือกโครงการที่จะแสดงเป็นสไลด์ 16:9 ในหน้า <b>สรุปผู้บริหาร</b> (หน้านี้เปิดดูได้โดยไม่ต้องเข้าสู่ระบบ ใช้เปิดฉายในที่ประชุมหรือพิมพ์/บันทึกเป็น PDF) — ตัวเลขดึงจากข้อมูลที่อนุมัติแล้วแบบสด และเลือกปี/ปีงบประมาณได้ในหน้าสไลด์</p>' +
+    body().innerHTML = '<div class="card" style="max-width:820px"><p class="muted small" style="margin-top:0">เลือกโครงการที่จะแสดงเป็นสไลด์ 16:9 ในหน้า <b>สรุปผู้บริหาร</b> (หน้านี้เปิดดูได้โดยไม่ต้องเข้าสู่ระบบ ใช้เปิดฉายในที่ประชุมหรือพิมพ์/บันทึกเป็น PDF) — ตัวเลขดึงจากข้อมูลที่อนุมัติแล้วแบบสด และเลือกช่วงเดือน ปี พ.ศ. หรือปีงบประมาณได้ในหน้าสไลด์</p>' +
       '<form id="ex-f" class="form"><div class="field"><label for="ex-t">หัวข้อหน้าปก (เว้นว่าง = ใช้ข้อความเริ่มต้น)</label><input id="ex-t" name="title" maxlength="120" value="' + esc(set.ExecTitle || '') + '" placeholder="เช่น สรุปผลงานด้านสิ่งแวดล้อม ประจำปีงบประมาณ 2569"></div>' +
       '<div class="toolbar"><b>โครงการที่แสดง</b><span class="grow"></span><button type="button" class="btn sm" data-all="1">เลือกทั้งหมด</button><button type="button" class="btn sm" data-all="0">ล้างทั้งหมด</button></div>' +
       '<div class="chips-pick" style="display:grid;grid-template-columns:repeat(auto-fill,minmax(250px,1fr));gap:.5rem">' + all.map(function (p) { return '<label class="chip-pick" style="justify-content:flex-start"><input type="checkbox" name="projects" value="' + esc(p.ProjectKey) + '"' + (chosen[p.ProjectKey] ? ' checked' : '') + (ed ? '' : ' disabled') + '><span>' + esc(p.Emoji + ' ' + p.Label) + '</span></label>'; }).join('') + '</div>' +
@@ -470,8 +513,8 @@
       var lastChk = {}; d.checks.forEach(function (c) { if (!lastChk[c.BatchID] || c.CheckDate > lastChk[c.BatchID]) lastChk[c.BatchID] = c.CheckDate; });
       var rem = d.batches.reduce(function (a, b) { return a + b.Stock.remaining; }, 0), def = d.defaults[p.Metric];
       var ord = { fermenting: 0, planned: 1, harvested: 2, cancelled: 3 };
-      var list = d.batches.slice().sort(function (a, b) { return ord[a.Status] - ord[b.Status] || (a.Status === 'harvested' ? String(b.StartDate).localeCompare(String(a.StartDate)) : String(a.StartDate).localeCompare(String(b.StartDate))); });
-      body().innerHTML = '<div class="tabs">' + bp.map(function (x) { return '<button data-pk="' + x.ProjectKey + '" class="' + (x.ProjectKey === p.ProjectKey ? 'on' : '') + '">' + esc(x.Emoji + ' ' + x.Label) + '</button>'; }).join('') + '</div>' +
+      var list = d.batches.filter(function (b) { return !rg() || App.H.batchInRange(b); }).sort(function (a, b) { return ord[a.Status] - ord[b.Status] || (a.Status === 'harvested' ? String(b.StartDate).localeCompare(String(a.StartDate)) : String(a.StartDate).localeCompare(String(b.StartDate))); });
+      body().innerHTML = '<div class="tabs">' + bp.map(function (x) { return '<button data-pk="' + x.ProjectKey + '" class="' + (x.ProjectKey === p.ProjectKey ? 'on' : '') + '">' + esc(x.Emoji + ' ' + x.Label) + '</button>'; }).join('') + '</div><div class="card" style="margin-bottom:1rem">' + perBar() + '</div>' +
         '<div class="alert info small" style="margin-bottom:1rem">ขั้นที่ 1 วันที่ ' + def.Stage1Days + ' · ขั้นที่ 2 วันที่ ' + def.Stage2Days + ' · พร้อมเก็บวันที่ ' + def.ReadyDays + ' · ตรวจทุก ' + def.CheckEvery + ' วัน · ผลผลิตคาดการณ์ ' + def.YieldPercent + '% (ปรับค่าเริ่มต้นที่ <a href="#/admin/settings">ตั้งค่า</a> — รอบที่เปิดแล้วใช้ค่า ณ วันเปิดรอบ) · คงเหลือพร้อมให้ขอรับรวม <b>' + auto(rem) + ' ' + unit + '</b></div>' +
         table(['รอบ', 'สถานะ', 'เริ่ม', 'พร้อมเก็บ', '>วัตถุดิบ (กก.)', '>คาดการณ์', '>ผลิตจริง', '>คงเหลือ', ''], list.map(function (b) {
           var info = Core.batchInfo(b, today, lastChk[b.BatchID]), s = BT_ST[b.Status], when = '-';
@@ -480,7 +523,7 @@
           else if (b.Status === 'harvested') when = U.dateTH(b.HarvestDate);
           var stage = b.Status === 'fermenting' ? '<div class="small">' + (info.stage === 'ready' ? '✅ ' : '') + STG[info.stage] + (info.checkDue ? ' · <span class="chip warn">ถึงกำหนดตรวจ</span>' : '') + '</div>' : '';
           return '<tr><td><b>#' + b.BatchNo + '</b>' + (b.Location ? '<div class="small muted">' + esc(b.Location) + '</div>' : '') + '</td><td>' + chip(b.Status, BT_ST) + stage + '</td><td class="small">' + U.dateTH(b.StartDate) + '</td><td class="small">' + when + '</td><td class="r num">' + (Number(b.InputKg) ? nf(b.InputKg) : '-') + (Number(b.Containers) ? '<div class="small muted">' + nf(b.Containers) + ' ' + cname + '</div>' : '') + '</td><td class="r num">' + (Number(b.ExpectedYield) ? nf(b.ExpectedYield, 1) : '-') + '</td><td class="r num">' + (b.Status === 'harvested' ? '<b>' + nf(b.ActualYield, 1) + '</b>' + (Number(b.ExpectedYield) ? '<div class="small muted">' + nf(b.ActualYield / b.ExpectedYield * 100) + '%</div>' : '') : '-') + '</td><td class="r num">' + (b.Status === 'harvested' ? nf(b.Stock.remaining, 1) : '-') + '</td><td class="r" style="white-space:nowrap">' + (b.Status === 'cancelled' ? '' : '<button class="btn sm" data-detail="' + b.BatchID + '">รายละเอียด</button> ') + (ed ? (b.Status === 'planned' ? '<button class="btn sm primary" data-edit="' + b.BatchID + '" data-start="1">เริ่มหมัก</button> ' : b.Status === 'fermenting' ? '<button class="btn sm primary" data-harvest="' + b.BatchID + '">เก็บเกี่ยว</button> ' : '') + '<button class="btn sm" data-edit="' + b.BatchID + '">แก้ไข</button>' : '') + '</td></tr>';
-        }), 'ยังไม่มีรอบหมัก — กด "เริ่มรอบใหม่" หรือ "วางแผนรอบล่วงหน้า"');
+        }), rg() ? 'ไม่มีรอบหมักในช่วง ' + perName() : 'ยังไม่มีรอบหมัก — กด "เริ่มรอบใหม่" หรือ "วางแผนรอบล่วงหน้า"');
       var byId = {}; d.batches.forEach(function (b) { byId[b.BatchID] = b; });
 
       var form = function (b, startNow) {

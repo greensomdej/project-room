@@ -157,10 +157,10 @@
     };
   };
   Trace.projYearSpec = function (o) {   // {p, t, y, targets, set}
-    var u = Core.primaryUnit(o.p), tg = Core.targetOfYear(o.targets, o.p.ProjectKey, o.y);
+    var u = Core.primaryUnit(o.p), tg = Core.targetSum(o.targets, o.p.ProjectKey, o.months), n = o.months.length;   // months = เดือนที่นำมาเทียบของปีนั้น
     return {
-      title: o.p.Label + ' · พ.ศ. ' + U.be(o.y), value: auto(o.t.q) + ' ' + u,
-      steps: [COMMON, Trace.conv(o.p, o.set), 'ทั้งปีมี ' + nf(o.t.n) + ' รายการ · ก๊าซเรือนกระจก ' + auto(o.t.co2) + ' kgCO₂e', 'เป้าหมายทั้งปี (ผลรวม 12 เดือน): <b>' + (tg > 0 ? auto(tg) + ' ' + esc(u) : 'ไม่ได้ตั้งเป้า') + '</b>']
+      title: o.p.Label + ' · ' + o.label, value: auto(o.t.q) + ' ' + u,
+      steps: [COMMON, Trace.conv(o.p, o.set), (n < 12 ? 'เฉพาะ ' + n + ' เดือนที่เลือกของปีนั้น มี ' : 'ทั้งปีมี ') + nf(o.t.n) + ' รายการ · ก๊าซเรือนกระจก ' + auto(o.t.co2) + ' kgCO₂e', 'เป้าหมาย (ผลรวม ' + n + ' เดือน): <b>' + (tg > 0 ? auto(tg) + ' ' + esc(u) : 'ไม่ได้ตั้งเป้า') + '</b>']
     };
   };
   /** วงแหวนความคืบหน้าเทียบเป้าสะสม — o:{p, g (Core.goalStats), s, months, targets, period} */
