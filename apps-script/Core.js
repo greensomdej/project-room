@@ -15,7 +15,7 @@
 var Core = (function () {
   'use strict';
 
-  var VERSION = '1.0.0';
+  var VERSION = '1.1.0';
   var NOTICE_VERSION = '2026-12-v1';
   var GROUPS = ['staff', 'dept', 'public', 'company'];
   var GROUP_LABEL = { staff: 'เจ้าหน้าที่', dept: 'หน่วยงาน', 'public': 'ประชาชน', company: 'บริษัท/องค์กรภายนอก' };
@@ -28,7 +28,7 @@ var Core = (function () {
   var SCHEMA = {
     Projects: { key: 'ProjectKey',
       cols: ['ProjectKey', 'Label', 'Emoji', 'Color', 'Tagline', 'HowTo', 'Metric', 'Unit', 'Units', 'Categories', 'Mode', 'Co2PerUnit',
-        'ForStaff', 'ForDept', 'ForPublic', 'ForCompany', 'IsOpen', 'Visible', 'AutoApprove', 'SortOrder', 'UpdatedAt', 'UpdatedBy', 'Requestable', 'RequestUnits'],
+        'ForStaff', 'ForDept', 'ForPublic', 'ForCompany', 'IsOpen', 'Visible', 'AutoApprove', 'SortOrder', 'UpdatedAt', 'UpdatedBy', 'Requestable', 'RequestUnits', 'LogPinHash', 'LogPinSalt'],
       num: ['Co2PerUnit', 'ForStaff', 'ForDept', 'ForPublic', 'ForCompany', 'IsOpen', 'Visible', 'SortOrder', 'Requestable'] },
     Requests: { key: 'RequestID',
       cols: ['RequestID', 'ProjectKey', 'Group', 'RequesterRef', 'Name', 'Org', 'Phone', 'Email', 'Qty', 'Unit', 'Purpose', 'Place', 'WantedDate', 'Note',
@@ -43,13 +43,14 @@ var Core = (function () {
       cols: ['BatchID', 'ProjectKey', 'BatchNo', 'Status', 'StartDate', 'InputKg', 'Inputs', 'Containers', 'ContainerSize', 'Location', 'Stage1Days', 'Stage2Days', 'ReadyDays', 'CheckEvery',
         'YieldPercent', 'ExpectedYield', 'YieldUnit', 'ActualYield', 'HarvestDate', 'HarvestNote', 'Note', 'CreatedBy', 'CreatedAt', 'UpdatedAt'],
       num: ['BatchNo', 'InputKg', 'Containers', 'ContainerSize', 'Stage1Days', 'Stage2Days', 'ReadyDays', 'CheckEvery', 'YieldPercent', 'ExpectedYield', 'ActualYield'] },
-    BatchChecks: { key: 'CheckID', cols: ['CheckID', 'BatchID', 'CheckDate', 'Reading', 'ReadingType', 'Smell', 'Appearance', 'Action', 'Note', 'By', 'CreatedAt'], num: ['Reading'] },
+    BatchChecks: { key: 'CheckID', cols: ['CheckID', 'BatchID', 'CheckDate', 'Reading', 'ReadingType', 'Smell', 'Appearance', 'Action', 'Note', 'By', 'CreatedAt', 'Temp', 'Moisture', 'Source'], num: ['Reading', 'Temp'] },
     BatchUsage: { key: 'UsageID', cols: ['UsageID', 'BatchID', 'UsageDate', 'Qty', 'Unit', 'Place', 'Purpose', 'Note', 'By', 'CreatedAt'], num: ['Qty'] },
     Records: { key: 'RecordID',
       cols: ['RecordID', 'ProjectKey', 'Kind', 'Date', 'Year', 'Month', 'SubmitterType', 'SubmitterRef', 'SubmitterName', 'DeptName',
         'Item', 'Category', 'Qty', 'Unit', 'Qty2', 'Amount', 'Note', 'Status', 'Source', 'ReviewedBy', 'ReviewedAt', 'CreatedAt', 'UpdatedAt'],
       num: ['Year', 'Month', 'Qty', 'Qty2', 'Amount'] },
     Targets: { key: 'TargetKey', cols: ['TargetKey', 'ProjectKey', 'Year', 'Month', 'Value', 'UpdatedBy', 'UpdatedAt'], num: ['Year', 'Month', 'Value'] },
+    DeptTargets: { key: 'TargetKey', cols: ['TargetKey', 'ProjectKey', 'DepartmentID', 'DeptName', 'Year', 'Value', 'UpdatedBy', 'UpdatedAt'], num: ['Year', 'Value'] },   // เป้ารายปีของแต่ละหน่วยงาน (÷ 12 = รายเดือน)
     Settings: { key: 'Key', cols: ['Key', 'Value', 'Label', 'Unit', 'Group', 'Note'], num: [] },
     Members: { key: 'MemberID',
       cols: ['MemberID', 'Type', 'Name', 'Org', 'Phone', 'Email', 'Projects', 'Status', 'MemberCode', 'ConsentAt', 'NoticeVersion', 'CreatedAt', 'ReviewedBy', 'ReviewedAt', 'Note'], num: [] },
@@ -59,9 +60,9 @@ var Core = (function () {
       cols: ['Username', 'DisplayName', 'PwHash', 'Salt', 'Role', 'IsActive', 'CreatedAt', 'LastLoginAt'], num: ['IsActive'] },
     Initiatives: { key: 'InitiativeID',
       cols: ['InitiativeID', 'Name', 'Category', 'Department', 'Owner', 'StartDate', 'TargetDate', 'Status', 'Progress', 'Description', 'Stage',
-        'LinkedKey', 'IsArchived', 'SortOrder', 'CreatedAt', 'UpdatedAt'], num: ['Progress', 'IsArchived', 'SortOrder'] },
+        'LinkedKey', 'IsArchived', 'SortOrder', 'CreatedAt', 'UpdatedAt', 'ProgressMode', 'KpiName', 'KpiUnit', 'KpiBaseline', 'KpiTarget', 'KpiActual'], num: ['Progress', 'IsArchived', 'SortOrder', 'KpiBaseline', 'KpiTarget', 'KpiActual'] },
     InitiativeLogs: { key: 'LogID',
-      cols: ['LogID', 'InitiativeID', 'LogDate', 'StatusText', 'Status', 'Progress', 'RecordedBy', 'CreatedAt', 'IsDeleted'], num: ['Progress', 'IsDeleted'] },
+      cols: ['LogID', 'InitiativeID', 'LogDate', 'StatusText', 'Status', 'Progress', 'RecordedBy', 'CreatedAt', 'IsDeleted', 'Actual'], num: ['Progress', 'IsDeleted'] },
     Inquiries: { key: 'InquiryID',
       cols: ['InquiryID', 'CreatedAt', 'Name', 'Contact', 'Topic', 'Question', 'Status', 'Reply', 'RepliedBy', 'RepliedAt'], num: [] },
     Audit: { key: null, cols: ['Time', 'Actor', 'Action', 'Target', 'Detail'], num: [] }
@@ -109,6 +110,8 @@ var Core = (function () {
     { Key: 'CompostStage2Days', Value: 15, Label: 'ปุ๋ยหมัก: จบขั้นที่ 2 ที่วันที่', Unit: 'วัน', Group: 'รอบหมักปุ๋ย', t: 'n' },
     { Key: 'CompostReadyDays', Value: 45, Label: 'ปุ๋ยหมัก: พร้อมเก็บที่วันที่', Unit: 'วัน', Group: 'รอบหมักปุ๋ย', t: 'n' },
     { Key: 'CompostCheckIntervalDays', Value: 7, Label: 'ปุ๋ยหมัก: ตรวจทุก', Unit: 'วัน', Group: 'รอบหมักปุ๋ย', t: 'n' },
+    { Key: 'ExecProjects', Value: '', Label: 'โครงการที่แสดงในหน้าสรุปผู้บริหาร (คั่นด้วย , ว่าง = ทุกโครงการ)', Group: 'สรุปผู้บริหาร', t: 's', Note: 'ตั้งที่เมนู สรุปผู้บริหาร' },
+    { Key: 'ExecTitle', Value: '', Label: 'หัวข้อหน้าสรุปผู้บริหาร (ว่าง = ใช้ชื่อเริ่มต้น)', Group: 'สรุปผู้บริหาร', t: 's' },
     { Key: 'CompostYieldPercent', Value: 40, Label: 'ปุ๋ยหมัก: ผลผลิตคาดการณ์ (ของน้ำหนักวัตถุดิบ)', Unit: '%', Group: 'รอบหมักปุ๋ย', t: 'n' }
   ];
 
@@ -320,6 +323,69 @@ var Core = (function () {
   function targetSum(targets, key, list) { var ix = targetIndex(targets, key); return list.reduce(function (a, x) { return a + targetMonthIx(ix, x.y, x.m); }, 0); }
   function targetOfYear(targets, key, y) { var ix = targetIndex(targets, key), s = 0; for (var m = 1; m <= 12; m++) s += targetMonthIx(ix, y, m); return s; }
 
+  /* ------------------------------------------------------------------ */
+  /* ความคืบหน้าเทียบเป้าหมาย (ใช้สูตรเดียวกันทุกหน้า)                        */
+  /* ------------------------------------------------------------------ */
+  /** เกณฑ์สถานะจากสัดส่วนที่ทำได้ต่อแผน: ≥ 100% ตามแผน · ≥ 85% ใกล้เคียง · ต่ำกว่านั้น ล่าช้า */
+  function paceStatus(ratio) { return ratio >= 1 - 1e-9 ? 'ontrack' : ratio >= .85 ? 'near' : 'behind'; }
+
+  /**
+   * สถิติเทียบเป้าหมายของ 1 โครงการ — months = [{y, m}] ทั้งช่วง · act = ผลจริงรายเดือน (ลำดับตรงกับ months) · now = {y, m}
+   *  pct     = ผลจริงสะสม ÷ เป้าสะสมถึงเดือนปัจจุบัน (รวมเป้าเต็มของเดือนปัจจุบัน) — ค่าหลักที่แสดงทั้งระบบ · null = ยังไม่มีเป้าที่ถึงกำหนด
+   *  pctYear = ผลจริงสะสม ÷ เป้าทั้งช่วง
+   * เดือนที่ไม่ได้ตั้งเป้าเลย (ไม่มีทั้งเป้ารายเดือนและรายปี) ไม่นำผลจริงมาคิด เพื่อให้เทียบช่วงเดียวกัน (ดู skipped / skippedQty)
+   */
+  function goalStats(targets, key, months, act, now) {
+    var ix = targetIndex(targets, key), cur = now.y * 100 + now.m, n = months.length, add = function (a, b) { return a + b; };
+    var has = months.map(function (x) { return ix[x.y + '|' + x.m] != null || ix[x.y + '|0'] != null; });
+    var tm = months.map(function (x) { return targetMonthIx(ix, x.y, x.m); }), tgt = tm.reduce(add, 0); if (!(tgt > 0)) return null;
+    var av = months.map(function (_, i) { return has[i] ? num(act[i]) : 0; });
+    var cnt = function (a, b) { return has.slice(a, b).filter(Boolean).length; };
+    var idx_ = months.filter(function (x) { return x.y * 100 + x.m <= cur; }).length;   // จำนวนเดือนที่ถึงแล้ว (รวมเดือนปัจจุบัน)
+    var actual = av.slice(0, idx_).reduce(add, 0), toDate = tm.slice(0, idx_).reduce(add, 0);
+    var inMonth = idx_ > 0 && months[idx_ - 1].y * 100 + months[idx_ - 1].m === cur, complete = inMonth ? idx_ - 1 : idx_;
+    var avg = cnt(0, complete) > 0 ? av.slice(0, complete).reduce(add, 0) / cnt(0, complete) : cnt(0, idx_) > 0 ? actual / cnt(0, idx_) : 0;
+    var remain = cnt(idx_, n), forecast = actual + avg * remain, pct = toDate > 0 ? actual / toDate : null;
+    var status = idx_ <= 0 ? 'notstarted' : actual >= tgt * (1 - 1e-9) ? 'achieved' : pct == null ? (actual > 0 ? 'ontrack' : 'notstarted') : paceStatus(pct);
+    var cumA = [], cumT = [], cumF = [], a = 0, tt = 0, f = null, skipped = 0, skippedQty = 0;
+    for (var i = 0; i < n; i++) {
+      tt += tm[i]; cumT.push(tt);
+      if (i < idx_) { if (!has[i]) { skipped++; skippedQty += num(act[i]); } a += av[i]; cumA.push(a); cumF.push(i === idx_ - 1 && idx_ < n ? a : null); f = a; }
+      else { cumA.push(null); f = f == null ? 0 : f + (has[i] ? avg : 0); cumF.push(idx_ > 0 ? f : null); }
+    }
+    return { target: tgt, targetToDate: toDate, actual: actual, pct: pct, pctYear: actual / tgt, ref: idx_ > 0 ? months[idx_ - 1] : null, ended: idx_ >= n && !inMonth, forecast: forecast, forecastPct: forecast / tgt,
+      status: status, remain: remain, needPerMonth: remain > 0 ? Math.max(0, tgt - actual) / remain : 0, avg: avg, cumA: cumA, cumT: cumT, cumF: cumF, skipped: skipped, skippedQty: skippedQty };
+  }
+  /** สรุปหลายโครงการแบบ "นับจำนวนที่ถึงเป้า" — gs = ผล goalStats ของแต่ละโครงการ (null = ไม่ได้ตั้งเป้า) */
+  function goalSummary(gs) {
+    var r = { total: gs.length, unset: 0, notDue: 0, due: 0, met: 0, near: 0, behind: 0, pct: null };
+    gs.forEach(function (g) {
+      if (!g) { r.unset++; return; } if (g.status === 'notstarted') { r.notDue++; return; }
+      r.due++; r[g.status === 'near' ? 'near' : g.status === 'behind' ? 'behind' : 'met']++;
+    });
+    if (r.due) r.pct = r.met / r.due; return r;
+  }
+  /** เป้าหมายรายหน่วยงาน: ใช้สูตรเดียวกับโครงการ (เป้ารายปี ÷ 12) — rows = [{ProjectKey, Dept, Year, Value}] */
+  function deptGoal(rows, key, dept, months, act, now) {
+    return goalStats((rows || []).filter(function (t) { return t.ProjectKey === key && t.Dept === dept; }).map(function (t) { return { ProjectKey: key, Year: t.Year, Month: 0, Value: t.Value }; }), key, months, act, now);
+  }
+  function round1(v) { return Math.round(v * 10) / 10; }
+  /** โครงการหลักแบบมีตัวชี้วัด: ร้อยละ = (ค่าที่ทำได้ − ค่าฐาน) ÷ (ค่าเป้าหมาย − ค่าฐาน) ใช้ได้ทั้งเป้าแบบเพิ่มและแบบลด · จำกัด 0–100 */
+  function kpiProgress(base, target, actual) {
+    var b = num(base), t = num(target); if (t === b) return null;
+    return round1(Math.max(0, Math.min(100, (num(actual) - b) / (t - b) * 100)));
+  }
+  /** ร้อยละที่ควรทำได้ตามแผน ณ วันที่ iso (กระจายงานเท่ากันทุกวันจากวันเริ่มถึงกำหนดเสร็จ) · null = ไม่มีวันเริ่ม/กำหนดเสร็จที่ใช้ได้ */
+  function plannedProgress(start, end, iso) {
+    start = String(start || '').slice(0, 10); end = String(end || '').slice(0, 10); if (!validIso(start) || !validIso(end) || end <= start) return null;
+    return iso <= start ? 0 : iso >= end ? 100 : round1(daysBetween(start, iso) / daysBetween(start, end) * 100);
+  }
+  /** เทียบความคืบหน้ากับแผนตามเวลา: plan = ร้อยละตามแผน · gap = ต่างจากแผน (จุด) · ratio = ทำได้ ÷ แผน */
+  function planStats(ini, progress, status, iso) {
+    var plan = plannedProgress(ini.StartDate, ini.TargetDate, iso), p = num(progress); if (plan == null) return null;
+    return { plan: plan, gap: round1(p - plan), ratio: plan > 0 ? p / plan : null, status: status === 'done' || p >= 100 ? 'achieved' : plan <= 0 ? (p > 0 ? 'ontrack' : 'notstarted') : paceStatus(p / plan) };
+  }
+
   /** ช่วงเวลา: calendar (ม.ค.–ธ.ค.) หรือ fiscal (เริ่มเดือน fm ของปีก่อนหน้า) */
   function periodRange(type, year, fiscalStart) {
     if (type === 'fiscal') { var fm = fiscalStart || 10; return { from: (year - 1) * 100 + fm, to: year * 100 + (fm - 1 || 12) }; }
@@ -483,17 +549,19 @@ var Core = (function () {
     var recent = recs.slice().sort(function (a, b) { return String(b.CreatedAt).localeCompare(String(a.CreatedAt)); }).slice(0, 14).map(function (r) {
       return { ProjectKey: r.ProjectKey, Date: r.Date, Who: r.SubmitterType === 'dept' ? r.DeptName : GROUP_LABEL[r.SubmitterType] || 'ผู้ร่วมโครงการ', Type: r.SubmitterType, Qty: r.Qty, Unit: r.Unit, Kind: r.Kind, Category: r.Category };
     });
+    var Sset = settingsMap(settings), pmapB = idx(projects, 'ProjectKey'), deptById = idx(db.all('Departments'), 'DepartmentID');
+    var deptName = function (r) { var d = deptById[r.SubmitterRef]; return d ? d.DepartmentName : (r.DeptName || r.SubmitterName); };   // ใช้ชื่อปัจจุบัน ถ้าหน่วยงานเปลี่ยนชื่อภายหลัง
     var leaderMap = {};
     recs.forEach(function (r) {
       if (r.SubmitterType !== 'dept' || r.Kind !== 'collect') return;
-      var k = r.ProjectKey + '|' + r.Year + '|' + r.DeptName;
-      var l = leaderMap[k] || (leaderMap[k] = { ProjectKey: r.ProjectKey, Year: num(r.Year), Dept: r.DeptName, Qty: 0, Unit: r.Unit, Count: 0, Category: r.Category });
-      l.Qty += num(r.Qty); l.Count++;
+      var dn = deptName(r), k = r.ProjectKey + '|' + r.Year + '|' + dn, pj = pmapB[r.ProjectKey];
+      var l = leaderMap[k] || (leaderMap[k] = { ProjectKey: r.ProjectKey, Year: num(r.Year), Dept: dn, Qty: 0, Unit: primaryUnit(pj), Count: 0, Category: r.Category });
+      l.Qty += evalRow(pj, r, Sset).q; l.Count++;   // แปลงเป็นหน่วยหลักก่อนรวม (เช่น ปี๊บ → ลิตร)
     });
     var logs = db.all('InitiativeLogs').filter(function (l) { return !truthy(l.IsDeleted); });
     var initiatives = db.all('Initiatives').map(function (i) {
       var my = logs.filter(function (l) { return l.InitiativeID === i.InitiativeID; }).sort(function (a, b) { return String(b.LogDate).localeCompare(String(a.LogDate)); });
-      var o = omit(i, ['Owner']); o.Logs = my.slice(0, 8).map(function (l) { return pick(l, ['LogDate', 'StatusText', 'Status', 'Progress']); }); return o;
+      var o = omit(i, ['Owner']); o.Logs = my.slice(0, 8).map(function (l) { return pick(l, ['LogDate', 'StatusText', 'Status', 'Progress', 'Actual']); }); return o;
     }).sort(function (a, b) { return num(a.SortOrder) - num(b.SortOrder); });
     var depts = db.all('Departments').filter(function (d) { return truthy(d.IsActive); })
       .sort(function (a, b) { return num(a.SortOrder) - num(b.SortOrder); }).map(function (d) { return { id: d.DepartmentID, name: d.DepartmentName, pin: !!d.PinHash }; });
@@ -504,14 +572,14 @@ var Core = (function () {
       d.Qty += num(r.ConfirmedQty); d.Count++;
     });
     var distributed = Object.keys(distMap).map(function (k) { return distMap[k]; });
-    var pmapB = idx(projects, 'ProjectKey'), dmMap = {}, deptMonthly = [];   // หน่วยงาน × เดือน (โครงการที่รายงานรายเดือน เช่น Paperless)
+    var dmMap = {}, deptMonthly = [];   // หน่วยงาน × เดือน (โครงการที่รายงานรายเดือน เช่น Paperless)
     recs.forEach(function (r) {
       var pp = pmapB[r.ProjectKey]; if (!pp || pp.Mode !== 'monthly' || r.SubmitterType !== 'dept' || r.Kind !== 'collect') return;
-      var k = r.ProjectKey + '|' + r.Year + '|' + r.Month + '|' + (r.DeptName || r.SubmitterName), e = dmMap[k];
-      if (!e) { e = dmMap[k] = { ProjectKey: r.ProjectKey, Year: num(r.Year), Month: num(r.Month), Dept: r.DeptName || r.SubmitterName, Qty: 0, Qty2: 0 }; deptMonthly.push(e); }
-      e.Qty += num(r.Qty); e.Qty2 += num(r.Qty2);
+      var k = r.ProjectKey + '|' + r.Year + '|' + r.Month + '|' + deptName(r), e = dmMap[k];
+      if (!e) { e = dmMap[k] = { ProjectKey: r.ProjectKey, Year: num(r.Year), Month: num(r.Month), Dept: deptName(r), Qty: 0, Qty2: 0 }; deptMonthly.push(e); }
+      e.Qty += evalRow(pp, r, Sset).q; e.Qty2 += num(r.Qty2);
     });
-    var Sset = settingsMap(settings), boards = {};
+    var boards = {};
     projects.forEach(function (p) { if (p.Metric === 'oil') boards[p.ProjectKey] = ftfBoard(recs.filter(function (r) { return r.ProjectKey === p.ProjectKey; }), Sset); });
     var sales = db.all('Sales').filter(function (s) { return keys[s.ProjectKey]; }).sort(function (a, b) { return String(b.SaleDate).localeCompare(String(a.SaleDate)); }).slice(0, 500).map(function (s) {
       return { SaleID: s.SaleID, ProjectKey: s.ProjectKey, SaleDate: s.SaleDate, Qty: s.Qty, Unit: s.Unit, QtyUnsellable: s.QtyUnsellable, UnitPrice: s.UnitPrice, Amount: s.Amount, Buyer: s.BuyerType === 'shop' ? s.BuyerName : 'บุคคลทั่วไป', BuyerType: s.BuyerType };
@@ -532,12 +600,18 @@ var Core = (function () {
       o.LastCheck = allChk.filter(function (c) { return c.BatchID === b.BatchID; }).reduce(function (m, c) { return String(c.CheckDate) > m ? String(c.CheckDate) : m; }, '');
       return o;
     });
+    var vis = {}; batches.forEach(function (b) { vis[b.BatchID] = 1; });
+    var batchLogs = allChk.filter(function (c) { return vis[c.BatchID]; }).sort(function (a, b) { return String(b.CheckDate).localeCompare(String(a.CheckDate)) || String(b.CreatedAt).localeCompare(String(a.CreatedAt)); }).slice(0, 150).map(function (c) {
+      return { CheckID: c.CheckID, BatchID: c.BatchID, CheckDate: c.CheckDate, Temp: num(c.Temp) || '', Reading: num(c.Reading) || '', ReadingType: c.ReadingType, Smell: c.Smell, Appearance: c.Appearance, Moisture: c.Moisture, Action: c.Action, Note: c.Note, By: maskName(c.By), Source: c.Source };
+    });
     var out = {
       version: VERSION, noticeVersion: NOTICE_VERSION, serverTime: stamp(ctx.env),
-      projects: projects.map(function (p) { return omit(p, ['AutoApprove', 'UpdatedBy']); }),
-      settings: settingsMap(settings), targets: db.all('Targets'), agg: aggregate(recs), recent: recent,
+      projects: projects.map(function (p) { var o = omit(p, ['AutoApprove', 'UpdatedBy', 'LogPinHash', 'LogPinSalt']); o.HasLogPin = !!p.LogPinHash; return o; }),
+      settings: Sset, targets: db.all('Targets').filter(function (t) { return keys[t.ProjectKey]; }).map(function (t) { return pick(t, ['ProjectKey', 'Year', 'Month', 'Value']); }),   // ไม่ส่งชื่อผู้แก้ไขออกหน้าสาธารณะ
+      deptTargets: db.all('DeptTargets').filter(function (t) { return keys[t.ProjectKey] && num(t.Value) > 0; }).map(function (t) { var d = deptById[t.DepartmentID]; return { ProjectKey: t.ProjectKey, Dept: d ? d.DepartmentName : t.DeptName, Year: num(t.Year), Value: num(t.Value) }; }),
+      agg: aggregate(recs), recent: recent,
       leaders: Object.keys(leaderMap).map(function (k) { return leaderMap[k]; }), initiatives: initiatives, departments: depts, distributed: distributed,
-      boards: boards, sales: sales, share: share, batches: batches, deptMonthly: deptMonthly
+      boards: boards, sales: sales, share: share, batches: batches, deptMonthly: deptMonthly, batchLogs: batchLogs
     };
     ctx.env.cachePut('boot', out, 300);
     return out;
@@ -912,8 +986,43 @@ var Core = (function () {
     var proj = getProject(ctx, b.ProjectKey), hasR = p.reading !== '' && p.reading != null;
     if (hasR && (num(p.reading) < 0 || num(p.reading) > 100)) bad('ค่าที่วัดไม่ถูกต้อง');
     ctx.db.append('BatchChecks', { CheckID: newId(ctx.env, 'CK'), BatchID: b.BatchID, CheckDate: date, Reading: hasR ? num(p.reading) : '', ReadingType: proj.Metric === 'food' ? 'ph' : 'temp', Smell: str(p.smell, 80), Appearance: str(p.appearance, 120),
-      Action: str(p.action, 200), Note: str(p.note, 300), By: ctx.user.name, CreatedAt: stamp(ctx.env) });
+      Action: str(p.action, 200), Note: str(p.note, 300), By: ctx.user.name, CreatedAt: stamp(ctx.env), Temp: p.temp !== '' && p.temp != null && num(p.temp) > 0 ? Math.min(150, num(p.temp)) : '', Moisture: str(p.moisture, 60), Source: 'admin' });
     audit(ctx, 'batch-check', b.BatchID, date); invalidate(ctx); return { ok: 1 };
+  } };
+  /** ผู้ดูแลหมักบันทึกการหมักผ่านลิงก์/QR — ยืนยันด้วย PIN ของโครงการ (ผู้ดูแลระบบเป็นผู้ออก PIN) */
+  H.submitFermentLog = { fn: function (ctx, p) {
+    if (p.hp) bad('ไม่สามารถส่งข้อมูลได้', 'spam');
+    var proj = batchProject(ctx, str(p.project, 24)); if (!truthy(proj.Visible)) bad('ไม่พบโครงการที่เลือก', 'not_found');
+    if (!proj.LogPinHash) bad('โครงการนี้ยังไม่เปิดให้บันทึกการหมักผ่านลิงก์ — ให้ผู้ดูแลระบบออก PIN ก่อน');
+    if (!ctx.env.rate('logpin:' + proj.ProjectKey, 25, 600)) bad('ใส่ PIN ผิดหลายครั้ง กรุณารอ 10 นาที', 'rate');
+    if (hashSecret(String(p.pin || ''), proj.LogPinSalt) !== proj.LogPinHash) bad('PIN ไม่ถูกต้อง');
+    var b = ctx.db.all('Batches').filter(function (x) { return x.BatchID === p.batchId && x.ProjectKey === proj.ProjectKey; })[0]; if (!b) bad('ไม่พบรอบหมักที่เลือก', 'not_found');
+    if (b.Status !== 'fermenting') bad('บันทึกได้เฉพาะรอบที่กำลังหมัก');
+    var by = str(p.by, 80); if (by.length < 2) bad('กรุณากรอกชื่อผู้บันทึก');
+    var date = validIso(p.date) ? p.date : today(ctx.env); if (date < b.StartDate || date > today(ctx.env)) bad('วันที่ต้องอยู่ระหว่างวันเริ่มหมักถึงวันนี้');
+    var hasT = p.temp !== '' && p.temp != null; if (hasT && (!(num(p.temp) > 0) || num(p.temp) > 120)) bad('อุณหภูมิต้องอยู่ระหว่าง 1–120 °C');
+    var acts = (Array.isArray(p.actions) ? p.actions : splitList(p.actions)).map(function (a) { return str(a, 40); }).filter(Boolean).slice(0, 8).join(', ');
+    var row = { CheckID: newId(ctx.env, 'CK'), BatchID: b.BatchID, CheckDate: date, Reading: '', ReadingType: proj.Metric === 'food' ? 'ph' : 'temp', Smell: str(p.smell, 80), Appearance: str(p.appearance, 120), Action: acts, Note: str(p.note, 300), By: by, CreatedAt: stamp(ctx.env), Temp: hasT ? num(p.temp) : '', Moisture: str(p.moisture, 60), Source: 'public' };
+    if (!row.Temp && !row.Smell && !row.Appearance && !row.Moisture && !row.Action && !row.Note) bad('กรุณากรอกข้อมูลอย่างน้อย 1 ช่อง (เช่น อุณหภูมิ กลิ่น หรือสิ่งที่ทำ)');
+    ctx.db.append('BatchChecks', row); ctx.actor = 'ผู้ดูแลหมัก: ' + by; audit(ctx, 'batch-log', b.BatchID, proj.ProjectKey + ' #' + b.BatchNo + ' ' + date);
+    invalidate(ctx); return { ok: 1, id: row.CheckID };
+  } };
+  H.issueLogPin = { auth: 'editor', fn: function (ctx, p) {
+    var proj = batchProject(ctx, str(p.project, 24));
+    if (p.clear) { ctx.db.update('Projects', 'ProjectKey', proj.ProjectKey, { LogPinHash: '', LogPinSalt: '' }); audit(ctx, 'clear-log-pin', proj.ProjectKey, ''); invalidate(ctx); return { pin: '' }; }
+    var u = String(ctx.env.uuid()).replace(/[^0-9]/g, '') + '123456', pin = u.slice(0, 6), salt = String(ctx.env.uuid());
+    ctx.db.update('Projects', 'ProjectKey', proj.ProjectKey, { LogPinHash: hashSecret(pin, salt), LogPinSalt: salt });
+    audit(ctx, 'issue-log-pin', proj.ProjectKey, ''); invalidate(ctx); return { pin: pin };
+  } };
+  /** เลือกโครงการ/หัวข้อของหน้าสรุปผู้บริหาร */
+  H.saveExecConfig = { auth: 'editor', fn: function (ctx, p) {
+    var keys = (Array.isArray(p.projects) ? p.projects : []).map(function (k) { return str(k, 24); }).filter(function (k) { return /^[a-z][a-z0-9_]{1,23}$/.test(k); });
+    var vals = { ExecProjects: keys.join(','), ExecTitle: str(p.title, 120) }, cur = idx(ctx.db.all('Settings'), 'Key'), typ = idx(DEFAULT_SETTINGS, 'Key');
+    Object.keys(vals).forEach(function (k) {
+      if (cur[k]) ctx.db.update('Settings', 'Key', k, { Value: vals[k] });
+      else ctx.db.append('Settings', { Key: k, Value: vals[k], Label: typ[k].Label, Unit: '', Group: typ[k].Group, Note: typ[k].Note || '' });
+    });
+    audit(ctx, 'save-exec', keys.length + ' โครงการ', vals.ExecProjects); invalidate(ctx); return { ok: 1 };
   } };
   H.deleteBatchCheck = { auth: 'editor', fn: function (ctx, p) { if (!ctx.db.remove('BatchChecks', 'CheckID', p.id)) bad('ไม่พบรายการ', 'not_found'); audit(ctx, 'delete-batch-check', p.id, ''); invalidate(ctx); return { ok: 1 }; } };
   H.addBatchUsage = { auth: 'editor', fn: function (ctx, p) {
@@ -1010,8 +1119,8 @@ var Core = (function () {
       totalRecords: recs.length,
       latestPending: recs.filter(function (r) { return r.Status === 'pending'; }).sort(function (a, b) { return String(b.CreatedAt).localeCompare(String(a.CreatedAt)); }).slice(0, 8),
       audit: ctx.db.all('Audit').slice(-12).reverse(),
-      projects: ctx.db.all('Projects').sort(function (a, b) { return num(a.SortOrder) - num(b.SortOrder); }),
-      settings: settingsMap(ctx.db.all('Settings')), targets: ctx.db.all('Targets'),
+      projects: ctx.db.all('Projects').sort(function (a, b) { return num(a.SortOrder) - num(b.SortOrder); }).map(function (p) { var o = omit(p, ['LogPinHash', 'LogPinSalt']); o.HasLogPin = !!p.LogPinHash; return o; }),
+      settings: settingsMap(ctx.db.all('Settings')), targets: ctx.db.all('Targets'), deptTargets: ctx.db.all('DeptTargets'),
       agg: aggregate(recs), alerts: stockAlerts(ctx, recs)
     };
   } };
@@ -1119,6 +1228,26 @@ var Core = (function () {
     ctx.db.replace('Targets', keep); audit(ctx, 'save-targets', key + ' ' + y, ''); invalidate(ctx); return { ok: 1 };
   } };
 
+  /** ตั้งเป้ารายปีหลายโครงการพร้อมกัน — items = [{project, annual}] ส่งเฉพาะโครงการที่แก้ (0 = ยกเลิกเป้า) · แทนที่เป้าเดิมทั้งปีของโครงการนั้น */
+  function annualValue(v) { v = Number(v); if (!isFinite(v) || v < 0 || v > 1e9) bad('เป้าหมายต้องเป็นตัวเลขที่ไม่ติดลบ'); return v; }
+  function targetYear(v) { v = Math.floor(num(v)); if (v < 2000 || v > 2100) bad('ปีไม่ถูกต้อง'); return v; }
+  H.saveTargetsBulk = { auth: 'editor', fn: function (ctx, p) {
+    var y = targetYear(p.year), items = Array.isArray(p.items) ? p.items.slice(0, 200) : [], set = {}; if (!items.length) bad('ไม่มีรายการที่เปลี่ยนแปลง');
+    items.forEach(function (it) { set[getProject(ctx, str(it.project, 24)).ProjectKey] = annualValue(it.annual); });
+    var keep = ctx.db.all('Targets').filter(function (t) { return !(set[t.ProjectKey] != null && num(t.Year) === y); });
+    Object.keys(set).forEach(function (k) { if (set[k] > 0) keep.push({ TargetKey: k + '|' + y + '|0', ProjectKey: k, Year: y, Month: 0, Value: set[k], UpdatedBy: ctx.user.name, UpdatedAt: stamp(ctx.env) }); });
+    ctx.db.replace('Targets', keep); audit(ctx, 'save-targets', y + ' · ' + Object.keys(set).length + ' โครงการ', Object.keys(set).map(function (k) { return k + '=' + set[k]; }).join(', ')); invalidate(ctx); return { saved: Object.keys(set).length };
+  } };
+  /** เป้ารายปีของแต่ละหน่วยงาน — items = [{deptId, value}] ส่งเฉพาะที่แก้ (0 = ยกเลิกเป้า) */
+  H.saveDeptTargets = { auth: 'editor', fn: function (ctx, p) {
+    var proj = monthlyProject(ctx, str(p.project, 24)), y = targetYear(p.year), items = Array.isArray(p.items) ? p.items.slice(0, 1000) : [], depts = idx(ctx.db.all('Departments'), 'DepartmentID'), set = {};
+    if (!items.length) bad('ไม่มีรายการที่เปลี่ยนแปลง');
+    items.forEach(function (it) { var id = String(it.deptId || ''); if (!depts[id]) bad('ไม่พบหน่วยงานรหัส ' + id); set[id] = annualValue(it.value); });
+    var keep = ctx.db.all('DeptTargets').filter(function (t) { return !(t.ProjectKey === proj.ProjectKey && num(t.Year) === y && set[t.DepartmentID] != null); });
+    Object.keys(set).forEach(function (id) { if (set[id] > 0) keep.push({ TargetKey: proj.ProjectKey + '|' + id + '|' + y, ProjectKey: proj.ProjectKey, DepartmentID: id, DeptName: depts[id].DepartmentName, Year: y, Value: set[id], UpdatedBy: ctx.user.name, UpdatedAt: stamp(ctx.env) }); });
+    ctx.db.replace('DeptTargets', keep); audit(ctx, 'save-dept-targets', proj.ProjectKey + ' ' + y, Object.keys(set).length + ' หน่วยงาน'); invalidate(ctx); return { saved: Object.keys(set).length };
+  } };
+
   H.listSettings = { auth: 'viewer', fn: function (ctx) {
     var cur = idx(ctx.db.all('Settings'), 'Key');
     return DEFAULT_SETTINGS.map(function (d) { var c = cur[d.Key]; return { Key: d.Key, Value: c ? c.Value : d.Value, Label: d.Label, Unit: d.Unit || '', Group: d.Group, Note: d.Note || '', Type: d.t }; });
@@ -1161,12 +1290,23 @@ var Core = (function () {
   H.listInitiatives = { auth: 'viewer', fn: function (ctx) {
     return { items: ctx.db.all('Initiatives').sort(function (a, b) { return num(a.SortOrder) - num(b.SortOrder); }), logs: ctx.db.all('InitiativeLogs').filter(function (l) { return !truthy(l.IsDeleted); }) };
   } };
+  /** วิธีวัดความคืบหน้า: kpi = คำนวณจากค่าฐาน/เป้าหมาย/ค่าที่ทำได้ · manual = ผู้ดูแลประเมินร้อยละของงานที่แล้วเสร็จ */
+  function kpiFields(d) {
+    if (d.ProgressMode !== 'kpi') return { ProgressMode: 'manual', KpiName: str(d.KpiName, 120), KpiUnit: str(d.KpiUnit, 30), KpiBaseline: num(d.KpiBaseline), KpiTarget: num(d.KpiTarget), KpiActual: num(d.KpiActual) };
+    if (!str(d.KpiName, 120)) bad('กรุณากรอกชื่อตัวชี้วัด'); if (str(d.KpiTarget, 30) === '') bad('กรุณากรอกค่าเป้าหมาย');
+    ['KpiBaseline', 'KpiTarget', 'KpiActual'].forEach(function (k) { if (!isFinite(Number(d[k] || 0))) bad('ค่าฐาน ค่าเป้าหมาย และค่าที่ทำได้ ต้องเป็นตัวเลข'); });
+    if (num(d.KpiTarget) === num(d.KpiBaseline)) bad('ค่าเป้าหมายต้องไม่เท่ากับค่าฐาน');
+    return { ProgressMode: 'kpi', KpiName: str(d.KpiName, 120), KpiUnit: str(d.KpiUnit, 30), KpiBaseline: num(d.KpiBaseline), KpiTarget: num(d.KpiTarget), KpiActual: str(d.KpiActual, 30) === '' ? num(d.KpiBaseline) : num(d.KpiActual) };
+  }
   H.saveInitiative = { auth: 'editor', fn: function (ctx, p) {
     var d = p.initiative || {}, name = str(d.Name, 200); if (name.length < 3) bad('กรุณากรอกชื่อโครงการ');
     if (['planned', 'ongoing', 'delayed', 'done'].indexOf(d.Status) < 0) bad('สถานะไม่ถูกต้อง');
+    var sd = str(d.StartDate, 10), ed = str(d.TargetDate, 10); if (sd && ed && ed < sd) bad('กำหนดเสร็จต้องไม่อยู่ก่อนวันเริ่ม');
+    var kpi = kpiFields(d);
     var row = { Name: name, Category: str(d.Category, 60), Department: str(d.Department, 160), Owner: str(d.Owner, 120), StartDate: str(d.StartDate, 10), TargetDate: str(d.TargetDate, 10),
-      Status: d.Status, Progress: Math.min(100, Math.max(0, num(d.Progress))), Description: str(d.Description, 1000), Stage: str(d.Stage, 80), LinkedKey: str(d.LinkedKey, 24),
+      Status: d.Status, Progress: kpi.ProgressMode === 'kpi' ? kpiProgress(kpi.KpiBaseline, kpi.KpiTarget, kpi.KpiActual) : Math.min(100, Math.max(0, num(d.Progress))), Description: str(d.Description, 1000), Stage: str(d.Stage, 80), LinkedKey: str(d.LinkedKey, 24),
       IsArchived: truthy(d.IsArchived) ? 1 : 0, SortOrder: num(d.SortOrder) || 99, UpdatedAt: stamp(ctx.env) };
+    Object.keys(kpi).forEach(function (k) { row[k] = kpi[k]; });
     if (d.InitiativeID) { ctx.db.update('Initiatives', 'InitiativeID', d.InitiativeID, row); audit(ctx, 'edit-initiative', d.InitiativeID, name); }
     else { row.InitiativeID = newId(ctx.env, 'PRJ'); row.CreatedAt = stamp(ctx.env); ctx.db.append('Initiatives', row); audit(ctx, 'add-initiative', row.InitiativeID, name); }
     invalidate(ctx); return { id: row.InitiativeID || d.InitiativeID };
@@ -1175,10 +1315,13 @@ var Core = (function () {
     var i = ctx.db.all('Initiatives').filter(function (x) { return x.InitiativeID === p.id; })[0]; if (!i) bad('ไม่พบโครงการ', 'not_found');
     var text = str(p.text, 1000); if (text.length < 3) bad('กรุณากรอกความคืบหน้า');
     if (['planned', 'ongoing', 'delayed', 'done'].indexOf(p.status) < 0) bad('สถานะไม่ถูกต้อง');
-    var prog = Math.min(100, Math.max(0, num(p.progress)));
-    ctx.db.append('InitiativeLogs', { LogID: newId(ctx.env, 'LOG'), InitiativeID: p.id, LogDate: str(p.date, 10) || today(ctx.env), StatusText: text, Status: p.status, Progress: prog, RecordedBy: ctx.user.name, CreatedAt: stamp(ctx.env), IsDeleted: 0 });
-    ctx.db.update('Initiatives', 'InitiativeID', p.id, { Status: p.status, Progress: prog, UpdatedAt: stamp(ctx.env) });
-    audit(ctx, 'initiative-log', p.id, text.slice(0, 80)); invalidate(ctx); return { ok: 1 };
+    var isKpi = i.ProgressMode === 'kpi', act = str(p.actual, 30); if (isKpi && (act === '' || !isFinite(Number(act)))) bad('กรุณากรอกค่าที่ทำได้เป็นตัวเลข');
+    var prog = isKpi ? kpiProgress(i.KpiBaseline, i.KpiTarget, act) : Math.min(100, Math.max(0, num(p.progress))); if (prog == null) bad('ค่าเป้าหมายเท่ากับค่าฐาน กรุณาแก้ไขตัวชี้วัดของโครงการก่อน');
+    var date = validIso(str(p.date, 10)) ? str(p.date, 10) : today(ctx.env); if (date > today(ctx.env)) bad('วันที่บันทึกต้องไม่เป็นวันในอนาคต');
+    var newer = ctx.db.all('InitiativeLogs').some(function (l) { return l.InitiativeID === p.id && !truthy(l.IsDeleted) && String(l.LogDate).slice(0, 10) > date; });   // บันทึกย้อนหลัง ต้องไม่ทับค่าปัจจุบัน
+    ctx.db.append('InitiativeLogs', { LogID: newId(ctx.env, 'LOG'), InitiativeID: p.id, LogDate: date, StatusText: text, Status: p.status, Progress: prog, RecordedBy: ctx.user.name, CreatedAt: stamp(ctx.env), IsDeleted: 0, Actual: isKpi ? String(num(act)) : '' });
+    if (!newer) { var up = { Status: p.status, Progress: prog, UpdatedAt: stamp(ctx.env) }; if (isKpi) up.KpiActual = num(act); ctx.db.update('Initiatives', 'InitiativeID', p.id, up); }
+    audit(ctx, 'initiative-log', p.id, text.slice(0, 80)); invalidate(ctx); return { ok: 1, backdated: newer };
   } };
 
   /* ---------- ผู้ดูแล: บัญชี / บันทึกกิจกรรม / ข้อความ ---------- */
@@ -1230,6 +1373,7 @@ var Core = (function () {
     DEFAULT_SETTINGS: DEFAULT_SETTINGS, DEFAULT_PROJECTS: DEFAULT_PROJECTS, METRIC_INFO: METRIC_INFO,
     handle: handle, sha256: sha256, hashSecret: hashSecret, checkPassword: checkPassword, settingsMap: settingsMap,
     maskName: maskName, tierOf: tierOf, TIER_LABEL: TIER_LABEL, ftfBoard: ftfBoard, batchInfo: batchInfo, batchStock: batchStock, addDays: addDays, daysBetween: daysBetween,
+    goalStats: goalStats, goalSummary: goalSummary, deptGoal: deptGoal, paceStatus: paceStatus, kpiProgress: kpiProgress, plannedProgress: plannedProgress, planStats: planStats,
     targetSum: targetSum, targetOfYear: targetOfYear, targetMonthIx: targetMonthIx, targetIndex: targetIndex,
     evalRow: evalRow, summarize: summarize, periodRange: periodRange, aggregate: aggregate, primaryUnit: primaryUnit, emptyTotals: emptyTotals,
     truthy: truthy, splitList: splitList, num: num, stamp: stamp, newId: newId
