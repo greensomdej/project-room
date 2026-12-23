@@ -153,7 +153,7 @@
       title: o.p.Label + ' · ' + Trace.month(o.y, o.m), value: auto(o.t.q) + ' ' + u,
       steps: [COMMON, Trace.conv(o.p, o.set), 'เดือนนี้มี ' + nf(o.t.n) + ' รายการ รวมได้ ' + auto(o.t.q) + ' ' + esc(u),
         'ก๊าซเรือนกระจก = ' + auto(b.amt) + ' ' + b.au + ' × ' + fx(b.f) + ' = <b>' + auto(o.t.co2) + ' kgCO₂e</b>',
-        'เป้าหมายเดือนนี้ (เส้นประ): <b>' + auto(tg.v) + ' ' + esc(u) + '</b> — ' + tg.src + (tg.v > 0 && o.t.q > 0 ? ' · บรรลุ ' + nf(o.t.q / tg.v * 100, 0) + '%' : '')]
+        'เป้าหมายเดือนนี้ (เส้นประ): <b>' + auto(tg.v) + ' ' + esc(u) + '</b> — ' + tg.src + (tg.v > 0 && o.t.q > 0 ? ' · บรรลุ ' + U.pct(o.t.q / tg.v) : '')]
     };
   };
   Trace.projYearSpec = function (o) {   // {p, t, y, targets, set}
@@ -163,13 +163,22 @@
       steps: [COMMON, Trace.conv(o.p, o.set), 'ทั้งปีมี ' + nf(o.t.n) + ' รายการ · ก๊าซเรือนกระจก ' + auto(o.t.co2) + ' kgCO₂e', 'เป้าหมายทั้งปี (ผลรวม 12 เดือน): <b>' + (tg > 0 ? auto(tg) + ' ' + esc(u) : 'ไม่ได้ตั้งเป้า') + '</b>']
     };
   };
-  /** วงแหวนความคืบหน้าเทียบเป้า — o:{p, t, months, targets, period} */
+  /** วงแหวนความคืบหน้าเทียบเป้าสะสม — o:{p, g (Core.goalStats), s, months, targets, period} */
   Trace.ringSpec = function (o) {
-    var u = Core.primaryUnit(o.p), sum = 0, rows = o.months.map(function (x) { var g = Trace.targetNote(o.targets, o.p.ProjectKey, x.y, x.m); sum += g.v; return [Trace.month(x.y, x.m), auto(g.v), g.src]; });
+    var g = o.g, u = Core.primaryUnit(o.p), key = o.p.ProjectKey, cur = g.ref ? g.ref.y * 100 + g.ref.m : 0;
+    var rows = o.months.filter(function (x) { return x.y * 100 + x.m <= cur; }).map(function (x) {
+      var tg = Trace.targetNote(o.targets, key, x.y, x.m), b = Trace.mb(o.s, x.y, x.m).byProject[key], q = b ? b.q : 0, off = tg.src === 'ไม่ได้ตั้งเป้า';
+      return [Trace.month(x.y, x.m), auto(q) + (off && q ? ' <small class="muted">(ไม่นับ)</small>' : ''), off ? '-' : auto(tg.v), tg.v > 0 ? U.pct(q / tg.v) : '-', '<span class="small">' + tg.src + '</span>'];
+    });
     return {
-      title: o.p.Label + ' — ความคืบหน้าเทียบเป้าหมาย', value: sum > 0 ? nf(o.t.q / sum * 100, 1) + '% (ไม่เกิน 100% ในวงแหวน)' : 'ไม่ได้ตั้งเป้า',
-      steps: ['ช่วงเวลา: ' + esc(o.period || '-'), 'ผลจริง ' + auto(o.t.q) + ' ' + esc(u) + ' ÷ เป้ารวมของทุกเดือนในช่วง ' + auto(sum) + ' ' + esc(u) + (sum > 0 ? ' = ' + nf(o.t.q / sum * 100, 1) + '%' : '')],
-      table: Trace.table(['เดือน', 'เป้า (' + esc(u) + ')', 'ที่มาของเป้า'], rows.map(function (r) { return [r[0], r[1], '<span class="small">' + r[2] + '</span>']; }), ['รวมเป้าหมาย', auto(sum), ''])
+      title: o.p.Label + ' — ร้อยละเทียบเป้าหมายสะสม', value: g.pct == null ? 'ยังไม่ถึงกำหนดเป้า' : U.pct(g.pct, 1),
+      steps: ['ช่วงเวลา: ' + esc(o.period || '-') + ' · ' + COMMON,
+        '<b>เป้าสะสม</b> = ผลรวมเป้าของทุกเดือนตั้งแต่ต้นช่วงถึง ' + (g.ref ? Trace.month(g.ref.y, g.ref.m) : '-') + ' (นับเป้าเต็มเดือนของเดือนปัจจุบัน) = ' + auto(g.targetToDate) + ' ' + esc(u),
+        '<b>ร้อยละ</b> = ผลจริงสะสม ' + auto(g.actual) + ' ÷ เป้าสะสม ' + auto(g.targetToDate) + (g.pct == null ? '' : ' × 100 = <b>' + U.pct(g.pct, 1) + '</b>'),
+        'เทียบเป้าทั้งช่วง ' + auto(g.target) + ' ' + esc(u) + ' = ' + U.pct(g.pctYear, 1),
+        'สถานะ: ≥ 100% ของเป้าสะสม = ตามแผน · 85–99% = ใกล้เคียง · ต่ำกว่า 85% = ล่าช้า'],
+      table: rows.length ? Trace.table(['เดือน', 'ผลจริง (' + esc(u) + ')', 'เป้า (' + esc(u) + ')', 'ร้อยละ', 'ที่มาของเป้า'], rows, ['สะสม', auto(g.actual), auto(g.targetToDate), g.pct == null ? '-' : U.pct(g.pct, 1), '']) : '',
+      notes: g.skipped ? ['มี ' + g.skipped + ' เดือนที่ไม่ได้ตั้งเป้า จึงไม่นำผลจริงของเดือนเหล่านั้น (' + auto(g.skippedQty) + ' ' + esc(u) + ') มาคิดร้อยละ'] : []
     };
   };
   /** ชิ้นของโดนัทสัดส่วน CO₂ — o:{p, t, total, set, period} */

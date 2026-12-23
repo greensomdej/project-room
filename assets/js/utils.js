@@ -10,6 +10,8 @@
     n: function (x, d) { x = Number(x) || 0; d = d == null ? 0 : d; return x.toLocaleString('th-TH', { minimumFractionDigits: d, maximumFractionDigits: d }); },
     /** ตัวเลขอัตโนมัติ: ทศนิยมตามขนาดค่า */
     auto: function (x) { x = Number(x) || 0; var a = Math.abs(x); return U.n(x, a >= 100 ? 0 : a >= 10 ? 1 : a >= 1 ? 2 : a === 0 ? 0 : 3); },
+    /** ร้อยละจากสัดส่วน (1 = 100%) — ยังไม่ถึงเป้าจะไม่ปัดขึ้นเป็น 100% */
+    pct: function (r, d) { d = d == null ? 0 : d; var v = (Number(r) || 0) * 100, k = Math.pow(10, d), x = Math.round(v * k) / k; if (v < 100 - 1e-7 && x >= 100) x = 100 - 1 / k; return U.n(x, d) + '%'; },
     compact: function (x) { x = Number(x) || 0; var a = Math.abs(x); if (a >= 1e6) return (x / 1e6).toFixed(1).replace(/\.0$/, '') + 'M'; if (a >= 1e4) return (x / 1e3).toFixed(0) + 'k'; if (a >= 1e3) return (x / 1e3).toFixed(1).replace(/\.0$/, '') + 'k'; return a >= 10 ? String(Math.round(x)) : String(Math.round(x * 10) / 10); },
     co2: function (kg) { kg = Number(kg) || 0; return Math.abs(kg) >= 1000 ? { v: kg / 1000, u: 'tCO₂e', t: U.n(kg / 1000, 2) } : { v: kg, u: 'kgCO₂e', t: U.n(kg, kg >= 100 ? 0 : 1) }; },
     be: function (y) { return Number(y) + 543; },
@@ -44,7 +46,7 @@
       });
     },
     csv: function (name, rows) {
-      var body = rows.map(function (r) { return r.map(function (c) { c = c == null ? '' : String(c); if (/^[=+\-@]/.test(c)) c = "'" + c; return /[",\n]/.test(c) ? '"' + c.replace(/"/g, '""') + '"' : c; }).join(','); }).join('\r\n');
+      var body = rows.map(function (r) { return r.map(function (c) { var isNum = typeof c === 'number'; c = c == null ? '' : String(c); if (!isNum && /^[=+\-@]/.test(c)) c = "'" + c; return /[",\n]/.test(c) ? '"' + c.replace(/"/g, '""') + '"' : c; }).join(','); }).join('\r\n');
       var a = document.createElement('a'); a.href = URL.createObjectURL(new Blob(['﻿' + body], { type: 'text/csv;charset=utf-8' })); a.download = name; document.body.appendChild(a); a.click(); setTimeout(function () { URL.revokeObjectURL(a.href); a.remove(); }, 500);
     },
     countUp: function (el) {
@@ -108,13 +110,28 @@
     },
     ring: function (pct, color, size, src) {
       size = size || 64; var r = size / 2 - 7, c = 2 * Math.PI * r, p = Math.max(0, Math.min(1, pct)), h = size / 2;
-      return '<svg width="' + size + '" height="' + size + '" viewBox="0 0 ' + size + ' ' + size + '" aria-hidden="true"' + (src ? ' data-src="' + src + '"' : '') + '><circle cx="' + h + '" cy="' + h + '" r="' + r + '" fill="none" stroke="var(--bg2)" stroke-width="7"/><circle cx="' + h + '" cy="' + h + '" r="' + r + '" fill="none" stroke="' + color + '" stroke-width="7" stroke-linecap="round" stroke-dasharray="' + (c * p) + ' ' + c + '" transform="rotate(-90 ' + h + ' ' + h + ')"/><text x="' + h + '" y="' + (h + 4) + '" text-anchor="middle" style="font:700 ' + (size / 5) + 'px Prompt,sans-serif;fill:var(--ink)">' + Math.round(pct * 100) + '%</text></svg>';
+      return '<svg width="' + size + '" height="' + size + '" viewBox="0 0 ' + size + ' ' + size + '" aria-hidden="true"' + (src ? ' data-src="' + src + '"' : '') + '><circle cx="' + h + '" cy="' + h + '" r="' + r + '" fill="none" stroke="var(--bg2)" stroke-width="7"/><circle cx="' + h + '" cy="' + h + '" r="' + r + '" fill="none" stroke="' + color + '" stroke-width="7" stroke-linecap="round" stroke-dasharray="' + (c * p) + ' ' + c + '" transform="rotate(-90 ' + h + ' ' + h + ')"/><text x="' + h + '" y="' + (h + 4) + '" text-anchor="middle" style="font:700 ' + (size / 5) + 'px Prompt,sans-serif;fill:var(--ink)">' + (pct == null ? '–' : U.pct(pct)) + '</text></svg>';
     },
     hbars: function (items, color, unit) {
       var mx = Math.max.apply(null, items.map(function (i) { return i.value; }).concat([1]));
       return '<div class="hb">' + items.map(function (i) { return '<div class="r"' + (i.src ? ' data-src="' + i.src + '"' : '') + '><span title="' + U.esc(i.label) + '">' + U.esc(i.label) + '</span><div class="bar" style="--c:' + (i.color || color) + '"><i style="width:' + (i.value / mx * 100) + '%"></i></div><b class="num">' + U.auto(i.value) + (unit ? ' <small class="muted">' + U.esc(unit) + '</small>' : '') + '</b></div>'; }).join('') + '</div>';
     }
   };
+  /* ------------------------------ โครงการหลัก: เทียบเป้า/แผน (ใช้ร่วมกันทุกหน้า) ------------------------------ */
+  var Ini = {
+    ST: { achieved: ['แล้วเสร็จ', 'ok'], ontrack: ['เป็นไปตามแผน', 'ok'], near: ['ใกล้เคียงแผน', 'info'], behind: ['ช้ากว่าแผน', 'bad'], notstarted: ['ยังไม่ถึงกำหนดเริ่ม', ''] },
+    today: function () { return U.todayBkk().toISOString().slice(0, 10); },
+    /** เทียบแผนตามเวลา ณ วันที่ iso (ไม่ระบุ = วันนี้) · null = ไม่มีวันเริ่ม/กำหนดเสร็จ */
+    plan: function (i, progress, status, iso) { return Core.planStats(i, progress == null ? i.Progress : progress, status || i.Status, iso || Ini.today()); },
+    isKpi: function (i) { return i.ProgressMode === 'kpi'; },
+    kpiText: function (i) { return Ini.isKpi(i) ? i.KpiName + ': ' + U.auto(i.KpiActual) + ' / ' + U.auto(i.KpiTarget) + (i.KpiUnit ? ' ' + i.KpiUnit : '') + (Number(i.KpiBaseline) ? ' (ค่าฐาน ' + U.auto(i.KpiBaseline) + ')' : '') : ''; },
+    planText: function (g) { return !g ? 'ไม่ได้กำหนดวันเริ่ม/กำหนดเสร็จ จึงเทียบแผนไม่ได้' : g.plan <= 0 ? 'ยังไม่ถึงกำหนดเริ่ม' : 'ตามแผนควรได้ ' + U.pct(g.plan / 100) + ' · ทำได้ ' + U.pct(g.ratio) + ' ของแผน'; },
+    chip: function (g) { return g ? '<span class="chip ' + Ini.ST[g.status][1] + '">' + Ini.ST[g.status][0] + '</span>' : ''; },
+    bar: function (progress, g, cls) { return '<div class="bar ' + (cls || '') + '"' + (g ? ' title="' + U.esc(Ini.planText(g)) + '"' : '') + '><i style="width:' + Math.max(0, Math.min(100, Number(progress) || 0)) + '%"></i>' + (g && g.plan > 0 && g.plan < 100 ? '<em class="plan" style="left:' + g.plan + '%"></em>' : '') + '</div>'; },
+    /** นับโครงการที่เป็นไปตามแผน/เสร็จแล้ว จากโครงการที่ถึงกำหนดเริ่ม — gs = ผล Ini.plan */
+    summary: function (gs) { var due = gs.filter(function (g) { return g && g.status !== 'notstarted'; }), met = due.filter(function (g) { return g.status === 'achieved' || g.status === 'ontrack'; }); return { due: due.length, met: met.length, pct: due.length ? met.length / due.length : null, text: due.length ? 'ตามแผน ' + met.length + ' จาก ' + due.length + ' โครงการ (' + U.pct(met.length / due.length) + ')' : '' }; }
+  };
+  U.Ini = Ini;
   function tipFor(o, i, fmt) {
     var lines = [o.labels[i]]; o.series.forEach(function (s) { if (s.values[i]) lines.push(s.name + ': ' + U.auto(s.values[i]) + (o.unit ? ' ' + o.unit : '')); });
     if (o.target && o.target[i]) lines.push('เป้าหมาย: ' + U.auto(o.target[i]) + (o.targetUnit ? ' ' + o.targetUnit : '')); return lines.join('\n');

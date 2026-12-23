@@ -10,7 +10,7 @@
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
   <link href="https://fonts.googleapis.com/css2?family=Noto+Sans+Thai:wght@400;500;600&family=Prompt:wght@500;600;700&display=swap" rel="stylesheet">
-  <link rel="stylesheet" href="assets/css/styles.css?v=20261216b">
+  <link rel="stylesheet" href="assets/css/styles.css?v=20261223a">
 </head>
 <body>
   <a class="sr" href="#view">ข้ามไปยังเนื้อหา</a>
@@ -39,23 +39,23 @@
   <div class="toasts" id="toasts" aria-live="polite"></div>
   <div class="tooltip" id="tip" role="tooltip"></div>
 
-  <script src="assets/js/config.js?v=20261216b"></script>
-  <script src="apps-script/Core.js?v=20261216b"></script>
+  <script src="assets/js/config.js?v=20261223a"></script>
+  <script src="apps-script/Core.js?v=20261223a"></script>
   <script>
-    if (!window.Core || !Core.targetSum || !Core.maskName) {
+    if (!window.Core || !Core.goalStats || !Core.maskName) {
       document.addEventListener('DOMContentLoaded', function () {
         document.getElementById('view').innerHTML = '<div class="container section"><div class="alert bad"><b>ไฟล์ระบบไม่ครบหรือเป็นรุ่นเก่า</b><br>ไฟล์ <code>apps-script/Core.js</code> บนเว็บยังเป็นรุ่นเก่า — ให้ push ไฟล์ทั้งโฟลเดอร์ (รวม <code>apps-script/</code>) ขึ้น GitHub แล้วกด Ctrl+F5 เพื่อรีเฟรช</div></div>';
       });
       window.__coreStale = true;
     }
-  </script>  <script src="assets/js/utils.js?v=20261216b"></script>
-  <script src="assets/js/qr.js?v=20261216b"></script>
-  <script src="assets/js/trace.js?v=20261216b"></script>
-  <script src="assets/js/api.js?v=20261216b"></script>
-  <script src="assets/js/demo.js?v=20261216b"></script>
-  <script src="assets/js/admin.js?v=20261216b"></script>
-  <script src="assets/js/exec.js?v=20261216b"></script>
-  <script src="assets/js/inireport.js?v=20261216b"></script>
-  <script src="assets/js/app.js?v=20261216b"></script>
+  </script>  <script src="assets/js/utils.js?v=20261223a"></script>
+  <script src="assets/js/qr.js?v=20261223a"></script>
+  <script src="assets/js/trace.js?v=20261223a"></script>
+  <script src="assets/js/api.js?v=20261223a"></script>
+  <script src="assets/js/demo.js?v=20261223a"></script>
+  <script src="assets/js/admin.js?v=20261223a"></script>
+  <script src="assets/js/exec.js?v=20261223a"></script>
+  <script src="assets/js/inireport.js?v=20261223a"></script>
+  <script src="assets/js/app.js?v=20261223a"></script>
 </body>
 </html>

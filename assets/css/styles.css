@@ -106,6 +106,7 @@ button, input, select, textarea { font: inherit; color: inherit; }
 .g-split { grid-template-columns: 2fr 1fr; } @media (max-width: 900px) { .g-split { grid-template-columns: 1fr; } }
 @media (max-width: 900px) { .g3, .g4 { grid-template-columns: repeat(2, 1fr); } }
 @media (max-width: 600px) { .g2, .g3, .g4 { grid-template-columns: 1fr; } }
+.grid > * { min-width: 0; }
 .toolbar { display: flex; gap: .6rem; flex-wrap: wrap; align-items: center; }
 .toolbar .grow { flex: 1; }
 
@@ -127,7 +128,11 @@ button, input, select, textarea { font: inherit; color: inherit; }
 .pcard h3 { margin: .2rem 0 0; font-size: 1.15rem; } .pcard .tag { color: var(--muted); font-size: .9rem; flex: 1; }
 .pcard .fig { display: flex; align-items: baseline; gap: .4rem; font-family: var(--font-h); font-size: 1.7rem; font-weight: 700; color: var(--c); } .pcard .fig small { font-size: .85rem; font-weight: 500; color: var(--muted); font-family: var(--font); }
 .pcard .row { display: flex; align-items: center; justify-content: space-between; gap: .5rem; flex-wrap: wrap; }
-.bar { height: 8px; border-radius: 99px; background: var(--bg2); overflow: hidden; } .bar > i { display: block; height: 100%; border-radius: 99px; background: linear-gradient(90deg, var(--c, var(--brand2)), color-mix(in srgb, var(--c, var(--brand2)) 60%, #fff)); transition: width .9s cubic-bezier(.2, .8, .2, 1); }
+.bar > .plan { position: absolute; top: 0; bottom: 0; width: 3px; margin-left: -1.5px; background: var(--ink); }   /* ขีด = ร้อยละที่ควรได้ตามแผน */
+.goal-line { display: flex; align-items: center; justify-content: space-between; gap: .4rem .6rem; flex-wrap: wrap; font-size: .85rem; color: var(--muted); } .goal-line b { color: var(--ink); }
+.goal-sum { display: flex; align-items: center; gap: 1rem; margin-bottom: 1rem; } .goal-sum .grow { flex: 1; min-width: 0; } .goal-sum svg { flex: none; } .card > .goal-sum:only-child { margin: 0; }
+.t-num { width: 9.5rem; text-align: right; }
+.bar { position: relative; height: 8px; border-radius: 99px; background: var(--bg2); overflow: hidden; } .bar > i { display: block; height: 100%; border-radius: 99px; background: linear-gradient(90deg, var(--c, var(--brand2)), color-mix(in srgb, var(--c, var(--brand2)) 60%, #fff)); transition: width .9s cubic-bezier(.2, .8, .2, 1); }
 .reveal { opacity: 0; translate: 0 18px; transition: opacity .6s ease, translate .6s ease; } .reveal.in { opacity: 1; translate: none; }
 
 .aud { text-align: left; } .aud .ico { font-size: 1.8rem; } .aud ol { padding-left: 1.2rem; margin: .5rem 0 1rem; color: var(--muted); font-size: .92rem; } .aud li { margin-bottom: .25rem; }

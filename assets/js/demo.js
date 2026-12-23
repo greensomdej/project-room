@@ -1,7 +1,7 @@
 /* เซิร์ฟเวอร์จำลอง (โหมดสาธิต) — เก็บข้อมูลใน localStorage ของเบราว์เซอร์ ใช้ Core.js ตัวเดียวกับของจริง */
 (function (w) {
   'use strict';
-  var VER = 'v8', PFX = 'envdemo.' + VER + '.';
+  var VER = 'v9', PFX = 'envdemo.' + VER + '.';
 
   function LocalDb() { this.mem = {}; }
   LocalDb.prototype.load = function (t) {
@@ -117,7 +117,9 @@
     var tg = [];
     [['paperless', 1200], ['nextgen', 300], ['cartridge', 120], ['frytofly', 12], ['kitchen', 150], ['calendar', 12], ['share', 12], ['em', 500], ['compost', 400]].forEach(function (x) { for (var mm = 1; mm <= 12; mm++) tg.push({ TargetKey: x[0] + '|' + CY + '|' + mm, ProjectKey: x[0], Year: CY, Month: mm, Value: x[1], UpdatedBy: 'ระบบ', UpdatedAt: t }); });
     tg = tg.filter(function (x) { return x.ProjectKey !== 'frytofly' && x.ProjectKey !== 'kitchen'; });   // ตัวอย่างเป้ารายปี (Month 0 = ค่าเดียว ÷ 12)
-    [['frytofly', CY, 144], ['kitchen', CY, 1800], ['paperless', CY - 1, 9000], ['cartridge', CY - 1, 1200], ['nextgen', CY - 1, 2400]].forEach(function (x) { tg.push({ TargetKey: x[0] + '|' + x[1] + '|0', ProjectKey: x[0], Year: x[1], Month: 0, Value: x[2], UpdatedBy: 'ระบบ', UpdatedAt: t }); });    db.replace('Targets', tg);
+    [['frytofly', CY, 144], ['kitchen', CY, 1800], ['paperless', CY - 1, 9000], ['cartridge', CY - 1, 1200], ['nextgen', CY - 1, 2400]].forEach(function (x) { tg.push({ TargetKey: x[0] + '|' + x[1] + '|0', ProjectKey: x[0], Year: x[1], Month: 0, Value: x[2], UpdatedBy: 'ระบบ', UpdatedAt: t }); });
+    db.replace('Targets', tg);
+    db.replace('DeptTargets', depts.slice(0, 12).map(function (d, i) { return { TargetKey: 'paperless|' + d.DepartmentID + '|' + CY, ProjectKey: 'paperless', DepartmentID: d.DepartmentID, DeptName: d.DepartmentName, Year: CY, Value: i % 3 === 0 ? 1800 : 1200, UpdatedBy: 'ระบบ', UpdatedAt: t }; }));   // เว้น 2 หน่วยงานที่รายงานแต่ยังไม่มีเป้า
 
     var salt = 'demo-admin-salt';
     db.replace('Admins', [{ Username: w.APP_CONFIG.DEMO_ADMIN.username, DisplayName: 'ผู้ดูแลระบบ (สาธิต)', PwHash: Core.hashSecret(w.APP_CONFIG.DEMO_ADMIN.password, salt), Salt: salt, Role: 'owner', IsActive: 1, CreatedAt: t, LastLoginAt: '' }]);
@@ -128,8 +130,8 @@
 
     var D = function (y, m, d) { return y + '-' + pad(m) + '-' + pad(d); };
     var ini = [
-      ['โครงการ Solar Rooftop ขนาด 1.5 MW', 'พลังงาน', 'ฝ่ายบริหารอาคารสถานที่และสิ่งแวดล้อม', 'delayed', 0, 'อยู่ระหว่างจัดทำใบความเห็นขอเสนอโครงการติดตั้ง Solar System และนำเสนอผู้บริหาร', '', 2025],
-      ['นำน้ำเสียที่ผ่านการบำบัดแล้วตามมาตรฐานมาใช้ประโยชน์', 'การจัดการน้ำ', 'ฝ่ายบริหารอาคารสถานที่และสิ่งแวดล้อม', 'ongoing', 50, 'ติดตั้งระบบก๊อกน้ำรอบเขตเพื่อรดน้ำต้นไม้ กลุ่มที่ 1 แล้วเสร็จ ดำเนินการกลุ่มที่ 2 ต่อ', '', 2025],
+      ['โครงการ Solar Rooftop ขนาด 1.5 MW', 'พลังงาน', 'ฝ่ายบริหารอาคารสถานที่และสิ่งแวดล้อม', 'delayed', 0, 'อยู่ระหว่างจัดทำใบความเห็นขอเสนอโครงการติดตั้ง Solar System และนำเสนอผู้บริหาร', '', 2025, ['กำลังผลิตที่ติดตั้งแล้ว (ตัวอย่าง)', 'kWp', 0, 1500, 0]],
+      ['นำน้ำเสียที่ผ่านการบำบัดแล้วตามมาตรฐานมาใช้ประโยชน์', 'การจัดการน้ำ', 'ฝ่ายบริหารอาคารสถานที่และสิ่งแวดล้อม', 'ongoing', 50, 'ติดตั้งระบบก๊อกน้ำรอบเขตเพื่อรดน้ำต้นไม้ กลุ่มที่ 1 แล้วเสร็จ ดำเนินการกลุ่มที่ 2 ต่อ', '', 2025, ['จุดก๊อกน้ำที่ติดตั้งแล้ว (ตัวอย่าง)', 'จุด', 0, 20, 10]],
       ['นำน้ำมาใช้ประโยชน์ภายในอาคารศรีสวรินทิรานุสรณ์ ๑๕๐ ปี', 'การจัดการน้ำ', 'ศูนย์บริหารงานกายภาพอาคารพิเศษ', 'delayed', 10, 'อยู่ระหว่างจัดทำ TOR และเสนออนุมัติ', '', 2025],
       ['ปุ๋ยหมักชีวภาพจากใบไม้และหญ้า - บ่อที่ 1', 'การจัดการขยะ', 'ฝ่ายบริหารอาคารสถานที่และสิ่งแวดล้อม', 'done', 100, 'นำปุ๋ยไปใช้กับต้นไม้ภายในโรงพยาบาลแล้ว', '', 2025],
       ['โครงการ "ทอดไม่ทิ้ง"', 'การจัดการขยะ', 'ฝ่ายบริหารงานทั่วไป', 'ongoing', 30, 'นัดผู้รับซื้อเข้าเก็บน้ำมันใช้แล้วเป็นรอบ ๆ เพื่อส่งแปรรูปเป็น SAF', 'frytofly', 2026],
@@ -141,8 +143,8 @@
       ['โครงการน้ำยา EM จากเศษอาหาร', 'การจัดการขยะ', 'ฝ่ายบริหารงานทั่วไป', 'ongoing', 91, 'หมักเศษอาหารเป็นน้ำยา EM ตามรอบการหมัก', 'em', 2026],
       ['โครงการปุ๋ยหมักจากขยะใบไม้', 'การจัดการขยะ', 'ฝ่ายบริหารงานทั่วไป', 'ongoing', 91, 'หมักใบไม้และเศษหญ้าเป็นปุ๋ยตามรอบ 7/15/45 วัน', 'compost', 2026]
     ];
-    var ids = []; db.replace('Initiatives', ini.map(function (x, i) { var id = 'PRJ-DEMO' + pad(i + 1); ids.push(id); return { InitiativeID: id, Name: x[0], Category: x[1], Department: x[2], Owner: '', StartDate: D(x[7], 1, 1), TargetDate: D(CY + 1, 12, 31), Status: x[3], Progress: x[4], Description: x[5], Stage: x[3] === 'done' ? 'เสร็จสมบูรณ์' : 'ดำเนินการ', LinkedKey: x[6], IsArchived: 0, SortOrder: i + 1, CreatedAt: t, UpdatedAt: t }; }));
-    db.replace('InitiativeLogs', ini.map(function (x, i) { return { LogID: 'LOG-DEMO' + pad(i + 1), InitiativeID: ids[i], LogDate: D(CY, Math.max(1, CM - 1), 15), StatusText: x[5], Status: x[3], Progress: x[4], RecordedBy: 'งานสิ่งแวดล้อม', CreatedAt: t, IsDeleted: 0 }; }));
+    var ids = []; db.replace('Initiatives', ini.map(function (x, i) { var id = 'PRJ-DEMO' + pad(i + 1); ids.push(id); return { InitiativeID: id, Name: x[0], Category: x[1], Department: x[2], Owner: '', StartDate: D(x[7], 1, 1), TargetDate: D(CY + 1, 12, 31), Status: x[3], Progress: x[4], Description: x[5], Stage: x[3] === 'done' ? 'เสร็จสมบูรณ์' : 'ดำเนินการ', LinkedKey: x[6], IsArchived: 0, SortOrder: i + 1, CreatedAt: t, UpdatedAt: t, ProgressMode: x[8] ? 'kpi' : 'manual', KpiName: x[8] ? x[8][0] : '', KpiUnit: x[8] ? x[8][1] : '', KpiBaseline: x[8] ? x[8][2] : 0, KpiTarget: x[8] ? x[8][3] : 0, KpiActual: x[8] ? x[8][4] : 0 }; }));
+    db.replace('InitiativeLogs', ini.map(function (x, i) { return { LogID: 'LOG-DEMO' + pad(i + 1), InitiativeID: ids[i], LogDate: D(CY, Math.max(1, CM - 1), 15), StatusText: x[5], Status: x[3], Progress: x[4], RecordedBy: 'งานสิ่งแวดล้อม', CreatedAt: t, IsDeleted: 0, Actual: x[8] ? String(x[8][4]) : '' }; }));
     db.replace('Requests', [{ RequestID: 'RQ-DEMO0001', ProjectKey: 'em', Group: 'staff', RequesterRef: '5511223', Name: 'เจ้าหน้าที่ (ตัวอย่าง)', Org: '', Phone: '0811111111', Email: '', Qty: 5, Unit: 'ลิตร', Purpose: 'ดับกลิ่นห้องน้ำ', Place: 'อาคารสำนักงาน', WantedDate: '', Note: '', Status: 'pending', ConfirmedQty: 0, AdminNote: '', AdminBy: '', AdminAt: '', CreatedAt: t }, { RequestID: 'RQ-DEMO0002', ProjectKey: 'compost', Group: 'dept', RequesterRef: 'D-DEMO14', Name: 'หน่วยซ่อมบำรุง ฝ่ายอาคารฯ', Org: 'หน่วยซ่อมบำรุง ฝ่ายอาคารฯ', Phone: '0822222222', Email: '', Qty: 20, Unit: 'กก.', Purpose: 'ใส่ต้นไม้หน้าอาคาร', Place: '', WantedDate: '', Note: '', Status: 'received', ConfirmedQty: 20, BatchID: 'BT-DEMO-C1', AdminNote: 'รับแล้ว', AdminBy: 'งานสิ่งแวดล้อม', AdminAt: t, CreatedAt: t }]);
     db.append('Requests', { RequestID: 'RQ-DEMO0003', ProjectKey: 'share', Group: 'dept', RequesterRef: 'D-DEMO07', Name: 'ฝ่ายผู้ป่วยนอก', Org: 'ฝ่ายผู้ป่วยนอก', Phone: '0833334444', Email: '', Qty: 2, Unit: 'รีม', Purpose: 'ใช้พิมพ์แบบฟอร์มผู้ป่วย', Place: 'ห้องตรวจ OPD', WantedDate: '', Note: '', Status: 'pending', ConfirmedQty: 0, AdminNote: '', AdminBy: '', AdminAt: '', CreatedAt: t, ItemID: 'SHI-DEMO6', BatchID: '' });
     db.replace('Inquiries', [{ InquiryID: 'Q-DEMO0001', CreatedAt: t, Name: 'คุณตัวอย่าง', Contact: 'demo@example.com', Topic: 'ทอดไม่ทิ้ง', Question: 'ต้องนำน้ำมันไปส่งที่จุดไหน และรับแกลลอนได้ที่ใด', Status: 'open', Reply: '', RepliedBy: '', RepliedAt: '' }]);
